@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="cord-bg" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5865F2" />
+      <stop offset="100%" stop-color="#4752C4" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" ry="112" fill="url(#cord-bg)" />
+  <path
+    d="M156 132h200c25.4 0 46 20.6 46 46v132c0 25.4-20.6 46-46 46H236l-76 58c-5.2 4-12.6-.1-12-6.6l4.6-51.4H156c-25.4 0-46-20.6-46-46V178c0-25.4 20.6-46 46-46z"
+    fill="#ffffff"
+  />
+  <circle cx="204" cy="244" r="21.5" fill="#5865F2" />
+  <circle cx="308" cy="244" r="21.5" fill="#5865F2" />
+</svg>

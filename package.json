@@ -1,0 +1,35 @@
+{
+  "name": "cord-monorepo",
+  "private": true,
+  "description": "Cord — Vite+ & Bun monorepo with Web PWA, Hono API/Gateway, @cord/bot-sdk, and @cord/cordbot",
+  "license": "MIT",
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "bun run scripts/dev-all.ts",
+    "build": "vp -C packages/shared pack && vp -C packages/bot-sdk pack && vp -C packages/cordbot pack && vp run --filter @cord/web build",
+    "start": "bun run scripts/start-all.ts",
+    "cordbot": "vp run --filter @cord/cordbot start",
+    "lint": "vp lint",
+    "test": "vp test run",
+    "check": "vp check",
+    "prepare": "vp config",
+    "db:generate": "vp run --filter @cord/web db:generate",
+    "db:migrate": "vp run --filter @cord/web db:migrate",
+    "db:push": "vp run --filter @cord/web db:push",
+    "db:seed": "vp run --filter @cord/web db:seed",
+    "db:studio": "vp run --filter @cord/web db:studio"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "typescript": "^6.0.2",
+    "vite": "npm:@voidzero-dev/vite-plus-core@1.1.0",
+    "vite-plus": "1.1.0"
+  },
+  "overrides": {
+    "vite": "npm:@voidzero-dev/vite-plus-core@1.1.0"
+  }
+}

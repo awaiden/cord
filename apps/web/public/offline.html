@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#1e1f22" />
+    <title>Cord — You're offline</title>
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: max(1.5rem, env(safe-area-inset-top)) 1.25rem max(1.5rem, env(safe-area-inset-bottom));
+        background: #1e1f22;
+        color: #f2f3f5;
+        font-family:
+          system-ui,
+          -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          sans-serif;
+      }
+      .card {
+        width: 100%;
+        max-width: 24rem;
+        border: 1px solid #313338;
+        border-radius: 1rem;
+        background: #2b2d31;
+        padding: 1.75rem;
+        text-align: center;
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+      }
+      .logo {
+        width: 3.5rem;
+        height: 3.5rem;
+        margin: 0 auto 1rem;
+        display: block;
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.375rem;
+        padding: 0.25rem 0.625rem;
+        border-radius: 9999px;
+        background: rgba(88, 101, 242, 0.16);
+        color: #9ba5ff;
+        font-size: 0.75rem;
+        font-weight: 600;
+        letter-spacing: 0.02em;
+      }
+      h1 {
+        margin: 0.875rem 0 0.5rem;
+        font-size: 1.375rem;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+      p {
+        margin: 0 0 1.5rem;
+        font-size: 0.875rem;
+        line-height: 1.5;
+        color: #b5bac1;
+      }
+      button {
+        width: 100%;
+        min-height: 2.75rem;
+        border: 0;
+        border-radius: 0.5rem;
+        background: #5865f2;
+        color: #ffffff;
+        font-size: 0.9375rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background-color 0.15s ease;
+      }
+      button:hover {
+        background: #4752c4;
+      }
+      button:active {
+        transform: scale(0.99);
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <svg class="logo" viewBox="0 0 512 512" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="offline-cord-bg" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#5865F2" />
+            <stop offset="100%" stop-color="#4752C4" />
+          </linearGradient>
+        </defs>
+        <rect width="512" height="512" rx="112" ry="112" fill="url(#offline-cord-bg)" />
+        <path
+          d="M156 132h200c25.4 0 46 20.6 46 46v132c0 25.4-20.6 46-46 46H236l-76 58c-5.2 4-12.6-.1-12-6.6l4.6-51.4H156c-25.4 0-46-20.6-46-46V178c0-25.4 20.6-46 46-46z"
+          fill="#ffffff"
+        />
+        <circle cx="204" cy="244" r="21.5" fill="#5865F2" />
+        <circle cx="308" cy="244" r="21.5" fill="#5865F2" />
+      </svg>
+      <div class="badge">Offline Mode</div>
+      <h1>You're offline</h1>
+      <p>
+        Cord requires a network connection to sync channels, direct messages, and live WebSocket
+        updates. We'll reconnect automatically once you're back online.
+      </p>
+      <button type="button" id="retry-btn">Try again</button>
+    </main>
+    <script>
+      document.getElementById("retry-btn").addEventListener("click", function () {
+        window.location.reload();
+      });
+      window.addEventListener("online", function () {
+        window.location.reload();
+      });
+    </script>
+  </body>
+</html>

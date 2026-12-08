@@ -1,0 +1,148 @@
+{
+  "version": 2,
+  "skills": {
+    "add-ecosystem-ci": {
+      "source": "voidzero-dev/vite-plus",
+      "commit": "4513b6ccc9fea2c1fee47d3b9abfa3293c0e530a",
+      "sourceType": "github",
+      "skillPath": ".claude/skills/add-ecosystem-ci/SKILL.md",
+      "computedHash": "3ae2066a535a48912eef0f1b06e9cd2813cc2c85cbfb3a42313c8291be536b31"
+    },
+    "app-launch-checklist": {
+      "source": "awaiden/skills",
+      "sourceType": "github",
+      "skillPath": "skills/app-launch-checklist/SKILL.md",
+      "computedHash": "9c35e64a6779cec10041c77be15519eea552744347e1313984d638ebba36e7e2"
+    },
+    "better-auth-best-practices": {
+      "source": "better-auth/skills",
+      "sourceType": "github",
+      "skillPath": "better-auth/best-practices/SKILL.md",
+      "computedHash": "2773c3687f2cf96d659049ebf2d8c86058a33541b09360712df0dc6b1404c403"
+    },
+    "better-auth-security-best-practices": {
+      "source": "better-auth/skills",
+      "sourceType": "github",
+      "skillPath": "security/SKILL.md",
+      "computedHash": "36e9710eaa13c61c00bec00a4902fdc6ed829e6de13127238ae57494e93c1d9d"
+    },
+    "bump-vite-task": {
+      "source": "voidzero-dev/vite-plus",
+      "commit": "4513b6ccc9fea2c1fee47d3b9abfa3293c0e530a",
+      "sourceType": "github",
+      "skillPath": ".claude/skills/bump-vite-task/SKILL.md",
+      "computedHash": "98525505ba5f97203feff1b71aff2f962213fbb4de0ce2d0f4bf360fdd22cb4d"
+    },
+    "create-auth": {
+      "source": "better-auth/skills",
+      "sourceType": "github",
+      "skillPath": "better-auth/create-auth/SKILL.md",
+      "computedHash": "6f68253a5ab812aa8c9b70c57609aca763093a594e3b07163142e0fa7d64904a"
+    },
+    "email-and-password-best-practices": {
+      "source": "better-auth/skills",
+      "sourceType": "github",
+      "skillPath": "better-auth/emailAndPassword/SKILL.md",
+      "computedHash": "407c1244202876daa748818ed41dc55afde1b3f7aec48ae3a1f1c8a7ee40465e"
+    },
+    "hono": {
+      "source": "honojs/skills",
+      "sourceType": "github",
+      "skillPath": "skills/hono/SKILL.md",
+      "computedHash": "b9aa6ed86fce02216f2f43c4b5c651ba0055f0785a568d84fc446721fc832172"
+    },
+    "hono-jsx": {
+      "source": "honojs/skills",
+      "sourceType": "github",
+      "skillPath": "skills/hono-jsx/SKILL.md",
+      "computedHash": "1654a017075171f1c22809bd897bfe2eb698129ec67664511825448c3d897d27"
+    },
+    "hono-void": {
+      "source": "honojs/skills",
+      "sourceType": "github",
+      "skillPath": "skills/hono-void/SKILL.md",
+      "computedHash": "c3204abed1d0a65d245080431f683650171e685f2b81ab86522547d1691aa4ea"
+    },
+    "organization-best-practices": {
+      "source": "better-auth/skills",
+      "sourceType": "github",
+      "skillPath": "better-auth/organization/SKILL.md",
+      "computedHash": "e5b1238c3b62c789918fe397ed52787742e50944343de33f459629f29b0fe922"
+    },
+    "pr-writer": {
+      "source": "voidzero-dev/vite-plus",
+      "commit": "4513b6ccc9fea2c1fee47d3b9abfa3293c0e530a",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/pr-writer/SKILL.md",
+      "computedHash": "e16dc67fd62d5cdcb43505ec92954bd28541ab62d3d4e62e746cb9db698dfbb7"
+    },
+    "pre-release-checklist": {
+      "source": "awaiden/skills",
+      "sourceType": "github",
+      "skillPath": "skills/pre-release-checklist/SKILL.md",
+      "computedHash": "bc7150bd26fda681ee31925a8ee223084040a4e83bced4f037f104f4fe2d7d0f"
+    },
+    "release-manager": {
+      "source": "voidzero-dev/vite-plus",
+      "commit": "4513b6ccc9fea2c1fee47d3b9abfa3293c0e530a",
+      "sourceType": "github",
+      "skillPath": ".claude/skills/release-manager/SKILL.md",
+      "computedHash": "e6930050fec6ab9c14ccdc7a2d3bed5fc97060505e139b3cdd24878a1bb20e4e"
+    },
+    "spawn-process": {
+      "source": "voidzero-dev/vite-plus",
+      "commit": "4513b6ccc9fea2c1fee47d3b9abfa3293c0e530a",
+      "sourceType": "github",
+      "skillPath": ".claude/skills/spawn-process/SKILL.md",
+      "computedHash": "cf6939dd566c1952af66d32cbec1ceeaee09860974d7970f161dc2c199d20e96"
+    },
+    "sync-tsdown-cli": {
+      "source": "voidzero-dev/vite-plus",
+      "commit": "4513b6ccc9fea2c1fee47d3b9abfa3293c0e530a",
+      "sourceType": "github",
+      "skillPath": ".claude/skills/sync-tsdown-cli/SKILL.md",
+      "computedHash": "b0102a2c320549f1af43b95b7d83a81dd7ac87f7702322d9c1f8d539d728e2eb"
+    },
+    "sync-upstream-cli-help": {
+      "source": "voidzero-dev/vite-plus",
+      "commit": "4513b6ccc9fea2c1fee47d3b9abfa3293c0e530a",
+      "sourceType": "github",
+      "skillPath": ".claude/skills/sync-upstream-cli-help/SKILL.md",
+      "computedHash": "722b7cfcb288d9f642c681b37ae680d6a2c6ff7780da0a8ae8edb8a75a256c47"
+    },
+    "sync-upstream-dependency-docs": {
+      "source": "voidzero-dev/vite-plus",
+      "commit": "4513b6ccc9fea2c1fee47d3b9abfa3293c0e530a",
+      "sourceType": "github",
+      "skillPath": ".claude/skills/sync-upstream-dependency-docs/SKILL.md",
+      "computedHash": "1e86a0ee86e9459ef962509ef0e0b81eb3af778d1d6694577ec5f24ec767da5f"
+    },
+    "test-pkg-pr-new-migrate": {
+      "source": "voidzero-dev/vite-plus",
+      "commit": "4513b6ccc9fea2c1fee47d3b9abfa3293c0e530a",
+      "sourceType": "github",
+      "skillPath": ".claude/skills/test-pkg-pr-new-migrate/SKILL.md",
+      "computedHash": "a85dda87955c6432c767e8e5adae37f72cc8a85ba307d0b878b6057d8a6becdd"
+    },
+    "triage": {
+      "source": "voidzero-dev/vite-plus",
+      "commit": "4513b6ccc9fea2c1fee47d3b9abfa3293c0e530a",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/triage/SKILL.md",
+      "computedHash": "819dd76348d95958529efb75f47ce0ea8833457faf0488057600df128629fde0"
+    },
+    "two-factor-authentication-best-practices": {
+      "source": "better-auth/skills",
+      "sourceType": "github",
+      "skillPath": "better-auth/twoFactor/SKILL.md",
+      "computedHash": "89ca7fde92a69aec2cf7407d29058c5428e17d228e2578c79e0129d128524f38"
+    },
+    "verify-interactive-cli": {
+      "source": "voidzero-dev/vite-plus",
+      "commit": "4513b6ccc9fea2c1fee47d3b9abfa3293c0e530a",
+      "sourceType": "github",
+      "skillPath": ".claude/skills/verify-interactive-cli/SKILL.md",
+      "computedHash": "57ef1600e4fa830e9e15f9598bb208cca69f80338a7330ff8b1b77682a0ce7cf"
+    }
+  }
+}
