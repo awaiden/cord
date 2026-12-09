@@ -301,13 +301,9 @@ async function seed() {
   const miloRedirectUris = Array.from(
     new Set(
       [
-        "http://localhost:5173/milo/callback",
-        "http://127.0.0.1:3000/milo/callback",
-        "http://127.0.0.1:3002/milo/callback",
-        "https://cord.awaiden.com/milo/callback",
-        process.env.BETTER_AUTH_URL
-          ? `${process.env.BETTER_AUTH_URL.replace(/\/+$/, "")}/milo/callback`
-          : null,
+        "http://localhost:5174/callback",
+        "http://127.0.0.1:3002/callback",
+        "https://milo.cord.awaiden.com/callback",
       ].filter((uri): uri is string => Boolean(uri)),
     ),
   );
@@ -325,7 +321,7 @@ async function seed() {
     oauthClientSecret:
       process.env.MILO_OAUTH_CLIENT_SECRET || "cord_dev_milo_oauth_secret_for_local_testing",
     redirectUris: miloRedirectUris,
-    dashboardUrl: "/milo",
+    dashboardUrl: process.env.MILO_PUBLIC_URL || "https://milo.cord.awaiden.com",
   });
 
   const modBot = await ensureSeedBot(alice.id, {

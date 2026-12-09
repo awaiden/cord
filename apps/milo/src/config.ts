@@ -1,11 +1,19 @@
 import type { CordBotClient } from "@cord/bot-sdk";
 
+export interface AutoResponderRule {
+  id: string;
+  trigger: string;
+  response: string;
+  matchType: "contains" | "exact";
+}
+
 export interface MiloGuildConfig {
   welcomeEnabled: boolean;
   welcomeChannelId: string | null;
   welcomeMessage: string;
   autoRoleId: string | null;
   disabledCommands: string[];
+  autoResponders: AutoResponderRule[];
 }
 
 export const DEFAULT_MILO_GUILD_CONFIG: MiloGuildConfig = {
@@ -15,6 +23,7 @@ export const DEFAULT_MILO_GUILD_CONFIG: MiloGuildConfig = {
     "👋 Welcome to **{server}**, {user}! Try `/ping`, `/serverinfo`, `/poll`, or `/help` to test bot commands.",
   autoRoleId: null,
   disabledCommands: [],
+  autoResponders: [],
 };
 
 export function normalizeMiloGuildConfig(raw: Record<string, unknown> | null | undefined): MiloGuildConfig {
@@ -45,6 +54,23 @@ export function normalizeMiloGuildConfig(raw: Record<string, unknown> | null | u
               .filter(Boolean),
           ),
         )
+      : [],
+    autoResponders: Array.isArray(input.autoResponders)
+      ? input.autoResponders
+          .filter(
+            (r): r is AutoResponderRule =>
+              typeof r === "object" &&
+              r !== null &&
+              typeof (r as AutoResponderRule).trigger === "string" &&
+              typeof (r as AutoResponderRule).response === "string",
+          )
+          .map((r) => ({
+            id: typeof r.id === "string" && r.id ? r.id : crypto.randomUUID(),
+            trigger: r.trigger.trim().slice(0, 100),
+            response: r.response.trim().slice(0, 1000),
+            matchType: (r.matchType === "exact" ? "exact" : "contains") as "contains" | "exact",
+          }))
+          .filter((r) => r.trigger.length > 0 && r.response.length > 0)
       : [],
   };
 }

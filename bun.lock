@@ -11,6 +11,110 @@
         "vite-plus": "1.1.0",
       },
     },
+    "apps/aegis": {
+      "name": "@cord/aegis",
+      "version": "0.1.0",
+      "bin": {
+        "aegis": "./dist/cli.mjs",
+      },
+      "dependencies": {
+        "@cord/bot-sdk": "workspace:*",
+        "@cord/shared": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/node": "^22.10.2",
+        "typescript": "^6.0.2",
+        "vite": "npm:@voidzero-dev/vite-plus-core@1.1.0",
+        "vite-plus": "1.1.0",
+      },
+    },
+    "apps/chrono": {
+      "name": "@cord/chrono",
+      "version": "0.1.0",
+      "bin": {
+        "chrono": "./dist/cli.mjs",
+      },
+      "dependencies": {
+        "@cord/bot-sdk": "workspace:*",
+        "@cord/shared": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/node": "^22.10.2",
+        "typescript": "^6.0.2",
+        "vite": "npm:@voidzero-dev/vite-plus-core@1.1.0",
+        "vite-plus": "1.1.0",
+      },
+    },
+    "apps/jinx": {
+      "name": "@cord/jinx",
+      "version": "0.1.0",
+      "bin": {
+        "jinx": "./dist/cli.mjs",
+      },
+      "dependencies": {
+        "@cord/bot-sdk": "workspace:*",
+        "@cord/shared": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/node": "^22.10.2",
+        "typescript": "^6.0.2",
+        "vite": "npm:@voidzero-dev/vite-plus-core@1.1.0",
+        "vite-plus": "1.1.0",
+      },
+    },
+    "apps/lyra": {
+      "name": "@cord/lyra",
+      "version": "0.1.0",
+      "bin": {
+        "lyra": "./dist/cli.mjs",
+      },
+      "dependencies": {
+        "@cord/bot-sdk": "workspace:*",
+        "@cord/shared": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/node": "^22.10.2",
+        "typescript": "^6.0.2",
+        "vite": "npm:@voidzero-dev/vite-plus-core@1.1.0",
+        "vite-plus": "1.1.0",
+      },
+    },
+    "apps/milo": {
+      "name": "@cord/milo",
+      "version": "0.1.0",
+      "bin": {
+        "milo": "./dist/cli.mjs",
+      },
+      "dependencies": {
+        "@cord/bot-sdk": "workspace:*",
+        "@cord/shared": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/node": "^22.10.2",
+        "typescript": "^6.0.2",
+        "vite": "npm:@voidzero-dev/vite-plus-core@1.1.0",
+        "vite-plus": "1.1.0",
+      },
+    },
+    "apps/milo-dashboard": {
+      "name": "@cord/milo-dashboard",
+      "version": "0.1.0",
+      "dependencies": {
+        "lucide-react": "^1.73.0",
+        "react": "^19.2.0",
+        "react-dom": "^19.2.0",
+        "tailwindcss": "^4.1.18",
+      },
+      "devDependencies": {
+        "@tailwindcss/vite": "^4.1.18",
+        "@types/react": "^19.2.0",
+        "@types/react-dom": "^19.2.0",
+        "@vitejs/plugin-react": "^6.0.1",
+        "typescript": "^6.0.2",
+        "vite": "npm:@voidzero-dev/vite-plus-core@1.1.0",
+        "vite-plus": "1.1.0",
+      },
+    },
     "apps/web": {
       "name": "@cord/web",
       "version": "0.1.0",
@@ -62,44 +166,10 @@
         "vite-plus": "1.1.0",
       },
     },
-    "packages/aegis": {
-      "name": "@cord/aegis",
-      "version": "0.1.0",
-      "bin": {
-        "aegis": "./dist/cli.mjs",
-      },
-      "dependencies": {
-        "@cord/bot-sdk": "workspace:*",
-        "@cord/shared": "workspace:*",
-      },
-      "devDependencies": {
-        "@types/node": "^22.10.2",
-        "typescript": "^6.0.2",
-        "vite": "npm:@voidzero-dev/vite-plus-core@1.1.0",
-        "vite-plus": "1.1.0",
-      },
-    },
     "packages/bot-sdk": {
       "name": "@cord/bot-sdk",
       "version": "0.1.0",
       "dependencies": {
-        "@cord/shared": "workspace:*",
-      },
-      "devDependencies": {
-        "@types/node": "^22.10.2",
-        "typescript": "^6.0.2",
-        "vite": "npm:@voidzero-dev/vite-plus-core@1.1.0",
-        "vite-plus": "1.1.0",
-      },
-    },
-    "packages/chrono": {
-      "name": "@cord/chrono",
-      "version": "0.1.0",
-      "bin": {
-        "chrono": "./dist/cli.mjs",
-      },
-      "dependencies": {
-        "@cord/bot-sdk": "workspace:*",
         "@cord/shared": "workspace:*",
       },
       "devDependencies": {
@@ -124,57 +194,6 @@
         "@types/nodemailer": "^6.4.17",
         "@types/react": "^19.2.0",
         "react-email": "^3.0.7",
-        "typescript": "^6.0.2",
-        "vite": "npm:@voidzero-dev/vite-plus-core@1.1.0",
-        "vite-plus": "1.1.0",
-      },
-    },
-    "packages/jinx": {
-      "name": "@cord/jinx",
-      "version": "0.1.0",
-      "bin": {
-        "jinx": "./dist/cli.mjs",
-      },
-      "dependencies": {
-        "@cord/bot-sdk": "workspace:*",
-        "@cord/shared": "workspace:*",
-      },
-      "devDependencies": {
-        "@types/node": "^22.10.2",
-        "typescript": "^6.0.2",
-        "vite": "npm:@voidzero-dev/vite-plus-core@1.1.0",
-        "vite-plus": "1.1.0",
-      },
-    },
-    "packages/lyra": {
-      "name": "@cord/lyra",
-      "version": "0.1.0",
-      "bin": {
-        "lyra": "./dist/cli.mjs",
-      },
-      "dependencies": {
-        "@cord/bot-sdk": "workspace:*",
-        "@cord/shared": "workspace:*",
-      },
-      "devDependencies": {
-        "@types/node": "^22.10.2",
-        "typescript": "^6.0.2",
-        "vite": "npm:@voidzero-dev/vite-plus-core@1.1.0",
-        "vite-plus": "1.1.0",
-      },
-    },
-    "packages/milo": {
-      "name": "@cord/milo",
-      "version": "0.1.0",
-      "bin": {
-        "milo": "./dist/cli.mjs",
-      },
-      "dependencies": {
-        "@cord/bot-sdk": "workspace:*",
-        "@cord/shared": "workspace:*",
-      },
-      "devDependencies": {
-        "@types/node": "^22.10.2",
         "typescript": "^6.0.2",
         "vite": "npm:@voidzero-dev/vite-plus-core@1.1.0",
         "vite-plus": "1.1.0",
@@ -282,19 +301,21 @@
 
     "@blazediff/core": ["@blazediff/core@1.10.0", "", {}, "sha512-AOQff0zgR7cGsZL+4E7hVkmujoPUpm0J9xzWGWZj5wCjd3gmxESXAPfKyuzs93VdpQNFhHlBhfOjrcZ+XTERtQ=="],
 
-    "@cord/aegis": ["@cord/aegis@workspace:packages/aegis"],
+    "@cord/aegis": ["@cord/aegis@workspace:apps/aegis"],
 
     "@cord/bot-sdk": ["@cord/bot-sdk@workspace:packages/bot-sdk"],
 
-    "@cord/chrono": ["@cord/chrono@workspace:packages/chrono"],
+    "@cord/chrono": ["@cord/chrono@workspace:apps/chrono"],
 
     "@cord/emails": ["@cord/emails@workspace:packages/emails"],
 
-    "@cord/jinx": ["@cord/jinx@workspace:packages/jinx"],
+    "@cord/jinx": ["@cord/jinx@workspace:apps/jinx"],
 
-    "@cord/lyra": ["@cord/lyra@workspace:packages/lyra"],
+    "@cord/lyra": ["@cord/lyra@workspace:apps/lyra"],
 
-    "@cord/milo": ["@cord/milo@workspace:packages/milo"],
+    "@cord/milo": ["@cord/milo@workspace:apps/milo"],
+
+    "@cord/milo-dashboard": ["@cord/milo-dashboard@workspace:apps/milo-dashboard"],
 
     "@cord/shared": ["@cord/shared@workspace:packages/shared"],
 
