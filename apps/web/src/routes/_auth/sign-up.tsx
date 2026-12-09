@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { signIn, signUp } from "@/lib/auth-client";
+import { authClient, signIn, signUp } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -26,6 +26,9 @@ function SignUpPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [verificationSent, setVerificationSent] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [resendMessage, setResendMessage] = useState<string | null>(null);
 
   async function handleGoogleSignUp() {
     setError(null);
@@ -51,7 +54,7 @@ function SignUpPage() {
     setLoading(true);
 
     try {
-      const { error: signUpError } = await signUp.email({
+      const { data, error: signUpError } = await signUp.email({
         name,
         username: username.trim().toLowerCase() || undefined,
         email,
@@ -64,12 +67,84 @@ function SignUpPage() {
         return;
       }
 
+      if (data?.user && !data.user.emailVerified) {
+        setVerificationSent(true);
+        return;
+      }
+
       void navigate({ to: "/channels/@me" });
     } catch {
       setError("An unexpected error occurred. Please try again.");
     } finally {
       setLoading(false);
     }
+  }
+
+  async function handleResendVerification() {
+    setError(null);
+    setResendMessage(null);
+    setResending(true);
+    try {
+      const { error: resendError } = await authClient.sendVerificationEmail({
+        email,
+        callbackURL: "/channels/@me",
+      });
+      if (resendError) {
+        setError(resendError.message ?? "Failed to resend verification email.");
+      } else {
+        setResendMessage("Verification email sent. Check your inbox.");
+      }
+    } catch {
+      setError("Failed to resend verification email.");
+    } finally {
+      setResending(false);
+    }
+  }
+
+  if (verificationSent) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Check your email</CardTitle>
+          <CardDescription>
+            We sent a verification link to <span className="font-medium text-foreground">{email}</span>.
+            Click the link in your inbox to activate your account.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {error && (
+            <div className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+              {error}
+            </div>
+          )}
+          {resendMessage && (
+            <div className="rounded-md border border-border bg-muted/50 px-3 py-2 text-sm text-foreground">
+              {resendMessage}
+            </div>
+          )}
+        </CardContent>
+        <CardFooter className="flex flex-col gap-3">
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full"
+            disabled={resending}
+            onClick={() => void handleResendVerification()}
+          >
+            {resending ? "Sending..." : "Resend verification email"}
+          </Button>
+          <p className="text-center text-sm text-muted-foreground">
+            Already verified?{" "}
+            <Link
+              to="/sign-in"
+              className="font-medium text-foreground underline-offset-4 hover:underline"
+            >
+              Back to sign in
+            </Link>
+          </p>
+        </CardFooter>
+      </Card>
+    );
   }
 
   return (

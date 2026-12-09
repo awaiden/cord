@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { signIn } from "@/lib/auth-client";
+import { authClient, signIn } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -24,6 +24,9 @@ function SignInPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [needsVerification, setNeedsVerification] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [resendMessage, setResendMessage] = useState<string | null>(null);
 
   async function handleGoogleSignIn() {
     setError(null);
@@ -43,9 +46,31 @@ function SignInPage() {
     }
   }
 
+  async function handleResendVerification() {
+    setResendMessage(null);
+    setResending(true);
+    try {
+      const { error: resendError } = await authClient.sendVerificationEmail({
+        email,
+        callbackURL: "/channels/@me",
+      });
+      if (resendError) {
+        setError(resendError.message ?? "Failed to resend verification email.");
+      } else {
+        setResendMessage("Verification email sent. Check your inbox.");
+      }
+    } catch {
+      setError("Failed to resend verification email.");
+    } finally {
+      setResending(false);
+    }
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    setNeedsVerification(false);
+    setResendMessage(null);
     setLoading(true);
 
     try {
@@ -56,6 +81,12 @@ function SignInPage() {
 
       if (signInError) {
         setError(signInError.message ?? "Failed to sign in.");
+        if (
+          signInError.code === "EMAIL_NOT_VERIFIED" ||
+          /not verified/i.test(signInError.message ?? "")
+        ) {
+          setNeedsVerification(true);
+        }
         return;
       }
 
@@ -76,8 +107,25 @@ function SignInPage() {
       <form onSubmit={handleSubmit}>
         <CardContent className="space-y-4">
           {error && (
-            <div className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-              {error}
+            <div className="space-y-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+              <p>{error}</p>
+              {needsVerification && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="w-full"
+                  disabled={resending}
+                  onClick={() => void handleResendVerification()}
+                >
+                  {resending ? "Sending..." : "Resend verification email"}
+                </Button>
+              )}
+            </div>
+          )}
+          {resendMessage && (
+            <div className="rounded-md border border-border bg-muted/50 px-3 py-2 text-sm text-foreground">
+              {resendMessage}
             </div>
           )}
           <div className="space-y-2">

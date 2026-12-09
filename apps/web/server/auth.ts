@@ -10,6 +10,8 @@ import { eq } from "drizzle-orm";
 import { db } from "./db";
 import { user as userTable } from "./db/auth-schema";
 
+const requireEmailVerification = process.env.REQUIRE_EMAIL_VERIFICATION !== "false";
+
 const devTrustedOrigins =
   process.env.NODE_ENV !== "production" ? ["http://localhost:*", "http://127.0.0.1:*"] : [];
 
@@ -169,7 +171,7 @@ export const auth = betterAuth({
       : undefined,
   emailAndPassword: {
     enabled: true,
-    requireEmailVerification: process.env.REQUIRE_EMAIL_VERIFICATION === "true",
+    requireEmailVerification,
     async sendResetPassword({ user, url }) {
       if (process.env.NODE_ENV !== "production") {
         console.log(`[Auth] Reset password link for ${user.email}: ${url}`);
@@ -182,7 +184,8 @@ export const auth = betterAuth({
     },
   },
   emailVerification: {
-    sendOnSignUp: process.env.REQUIRE_EMAIL_VERIFICATION === "true",
+    sendOnSignUp: requireEmailVerification,
+    sendOnSignIn: requireEmailVerification,
     autoSignInAfterVerification: true,
     async sendVerificationEmail({ user, url }) {
       if (process.env.NODE_ENV !== "production") {
