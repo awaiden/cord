@@ -1,5 +1,11 @@
 #!/usr/bin/env node
-import { createCordBot, DEV_CORDBOT_TOKEN } from "./index";
+import {
+  createCordBot,
+  DEV_CORDBOT_TOKEN,
+  getMiloConfigStore,
+  MiloConfigStore,
+  startMiloDashboard,
+} from "./index";
 
 if (process.env.CORDBOT_DISABLED === "true") {
   console.log("[Milo] Disabled via CORDBOT_DISABLED=true");
@@ -49,6 +55,18 @@ async function startWithRetry() {
       console.log(
         `[Milo] Ready as @${ready.user.username ?? ready.user.name} (${ready.user.id}) in ${ready.guildIds.length} server(s) via ${baseUrl}`,
       );
+      const { bot: botApp } = await bot.rest.getBotApplication();
+      const dashboardPort = Number(process.env.MILO_DASHBOARD_PORT ?? "3002");
+      const clientSecret =
+        process.env.MILO_OAUTH_CLIENT_SECRET ?? "cord_dev_milo_oauth_secret_for_local_testing";
+      startMiloDashboard({
+        bot,
+        configStore: getMiloConfigStore(bot) ?? new MiloConfigStore(bot),
+        apiBaseUrl: baseUrl,
+        clientId: botApp.id,
+        clientSecret,
+        port: dashboardPort,
+      });
       return;
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);

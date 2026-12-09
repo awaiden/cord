@@ -18,6 +18,7 @@ import { friendRoutes } from "./modules/friends/friends.routes";
 import { guildRoutes } from "./modules/guilds/guilds.routes";
 import { guildInviteRoutes, inviteRoutes } from "./modules/invites/invites.routes";
 import { messageRoutes } from "./modules/messages/messages.routes";
+import { oauth2Routes } from "./modules/oauth2/oauth2.routes";
 import { roleRoutes } from "./modules/roles/roles.routes";
 import { uploadRoutes } from "./modules/uploads/uploads.routes";
 import { adminUserRoutes, userRoutes } from "./modules/users/users.routes";
@@ -51,12 +52,50 @@ const api = new Hono()
   .route("/friends", friendRoutes)
   .route("/dms", dmRoutes)
   .route("/voice", voiceRoutes)
+  .route("/oauth2", oauth2Routes)
   .route("/bots/@me", botSelfRoutes)
   .route("/bots", botRoutes);
+
+const MILO_DASHBOARD_URL = (process.env.MILO_DASHBOARD_URL ?? "http://127.0.0.1:3002").replace(
+  /\/+$/,
+  "",
+);
+
+async function proxyMiloDashboard(rawRequest: Request): Promise<Response> {
+  const incomingUrl = new URL(rawRequest.url);
+  const targetUrl = `${MILO_DASHBOARD_URL}${incomingUrl.pathname}${incomingUrl.search}`;
+
+  const headers = new Headers(rawRequest.headers);
+  headers.set("x-forwarded-host", incomingUrl.host);
+  headers.set("x-forwarded-proto", incomingUrl.protocol.replace(":", ""));
+  headers.delete("host");
+
+  const hasBody = rawRequest.method !== "GET" && rawRequest.method !== "HEAD";
+  try {
+    const upstream = await fetch(targetUrl, {
+      method: rawRequest.method,
+      headers,
+      body: hasBody ? await rawRequest.arrayBuffer() : undefined,
+      redirect: "manual",
+    });
+
+    return new Response(upstream.body, {
+      status: upstream.status,
+      headers: upstream.headers,
+    });
+  } catch {
+    return new Response(
+      "Milo dashboard is currently starting up or unavailable. Please try again in a moment.",
+      { status: 502, headers: { "Content-Type": "text/plain; charset=utf-8" } },
+    );
+  }
+}
 
 const app = new Hono<{ Variables: { gatewayCookieUser: GatewayUserSummary | null } }>()
   .onError(errorHandler)
   .on(["POST", "GET"], "/api/auth/*", (c) => auth.handler(c.req.raw))
+  .all("/milo", (c) => proxyMiloDashboard(c.req.raw))
+  .all("/milo/*", (c) => proxyMiloDashboard(c.req.raw))
   .route("/", api)
   .all("/api/*", (c) => c.json({ error: "Not Found" }, 404));
 

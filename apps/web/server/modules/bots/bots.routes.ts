@@ -14,6 +14,7 @@ import {
   installBotSchema,
   invokeCommandSchema,
   syncBotCommandsSchema,
+  updateBotGuildConfigSchema,
   updateBotSchema,
 } from "./bots.schema";
 import { botsService } from "./bots.service";
@@ -30,7 +31,25 @@ export const botSelfRoutes = new Hono<{ Variables: AuthVariables }>()
     const input = c.req.valid("json");
     const commands = await botsService.syncCommands(botApp.id, input);
     return c.json({ commands });
-  });
+  })
+  .get("/guilds/:guildId/config", zValidator("param", guildIdParamSchema), async (c) => {
+    const botApp = c.get("botApplication")!;
+    const { guildId } = c.req.valid("param");
+    const config = await botsService.getGuildConfig(botApp.id, guildId);
+    return c.json({ config });
+  })
+  .put(
+    "/guilds/:guildId/config",
+    zValidator("param", guildIdParamSchema),
+    zValidator("json", updateBotGuildConfigSchema),
+    async (c) => {
+      const botApp = c.get("botApplication")!;
+      const { guildId } = c.req.valid("param");
+      const { config } = c.req.valid("json");
+      const saved = await botsService.setGuildConfig(botApp.id, guildId, config);
+      return c.json({ config: saved });
+    },
+  );
 
 export const botRoutes = new Hono<{ Variables: AuthVariables }>()
   .use("*", requireAuth, requireHumanAuth)
@@ -66,6 +85,12 @@ export const botRoutes = new Hono<{ Variables: AuthVariables }>()
     const user = c.get("user");
     const { botId } = c.req.valid("param");
     const result = await botsService.resetToken(botId, user.id);
+    return c.json(result);
+  })
+  .post("/:botId/reset-client-secret", zValidator("param", botIdParamSchema), async (c) => {
+    const user = c.get("user");
+    const { botId } = c.req.valid("param");
+    const result = await botsService.resetClientSecret(botId, user.id);
     return c.json(result);
   })
   .delete("/:botId", zValidator("param", botIdParamSchema), async (c) => {

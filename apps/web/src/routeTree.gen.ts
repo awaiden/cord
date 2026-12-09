@@ -20,6 +20,7 @@ import { Route as AuthTwoFactorRouteImport } from './routes/_auth/two-factor'
 import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticated/account'
 import { Route as AuthenticatedDevelopersRouteImport } from './routes/_authenticated/developers'
 import { Route as InviteCodeRouteImport } from './routes/invite.$code'
+import { Route as Oauth2AuthorizeRouteImport } from './routes/oauth2.authorize'
 import { Route as AuthenticatedChannelsGuildIdRouteImport } from './routes/_authenticated/channels.$guildId'
 import { Route as AuthenticatedChannelsAtmeRouteImport } from './routes/_authenticated/channels.@me'
 import { Route as AuthenticatedChannelsGuildIdIndexRouteImport } from './routes/_authenticated/channels.$guildId.index'
@@ -80,6 +81,11 @@ const InviteCodeRoute = InviteCodeRouteImport.update({
   path: '/invite/$code',
   getParentRoute: () => rootRouteImport,
 } as any)
+const Oauth2AuthorizeRoute = Oauth2AuthorizeRouteImport.update({
+  id: '/oauth2/authorize',
+  path: '/oauth2/authorize',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedChannelsGuildIdRoute =
   AuthenticatedChannelsGuildIdRouteImport.update({
     id: '/channels/$guildId',
@@ -127,6 +133,7 @@ export interface FileRoutesByFullPath {
   '/account': typeof AuthenticatedAccountRoute
   '/developers': typeof AuthenticatedDevelopersRoute
   '/invite/$code': typeof InviteCodeRoute
+  '/oauth2/authorize': typeof Oauth2AuthorizeRoute
   '/channels/$guildId': typeof AuthenticatedChannelsGuildIdRouteWithChildren
   '/channels/@me': typeof AuthenticatedChannelsAtmeRouteWithChildren
   '/channels/$guildId/$channelId': typeof AuthenticatedChannelsGuildIdChannelIdRoute
@@ -144,6 +151,7 @@ export interface FileRoutesByTo {
   '/account': typeof AuthenticatedAccountRoute
   '/developers': typeof AuthenticatedDevelopersRoute
   '/invite/$code': typeof InviteCodeRoute
+  '/oauth2/authorize': typeof Oauth2AuthorizeRoute
   '/channels/$guildId/$channelId': typeof AuthenticatedChannelsGuildIdChannelIdRoute
   '/channels/@me/$channelId': typeof AuthenticatedChannelsAtmeChannelIdRoute
   '/channels/$guildId': typeof AuthenticatedChannelsGuildIdIndexRoute
@@ -162,6 +170,7 @@ export interface FileRoutesById {
   '/_authenticated/account': typeof AuthenticatedAccountRoute
   '/_authenticated/developers': typeof AuthenticatedDevelopersRoute
   '/invite/$code': typeof InviteCodeRoute
+  '/oauth2/authorize': typeof Oauth2AuthorizeRoute
   '/_authenticated/channels/$guildId': typeof AuthenticatedChannelsGuildIdRouteWithChildren
   '/_authenticated/channels/@me': typeof AuthenticatedChannelsAtmeRouteWithChildren
   '/_authenticated/channels/$guildId/$channelId': typeof AuthenticatedChannelsGuildIdChannelIdRoute
@@ -181,6 +190,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/developers'
     | '/invite/$code'
+    | '/oauth2/authorize'
     | '/channels/$guildId'
     | '/channels/@me'
     | '/channels/$guildId/$channelId'
@@ -198,6 +208,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/developers'
     | '/invite/$code'
+    | '/oauth2/authorize'
     | '/channels/$guildId/$channelId'
     | '/channels/@me/$channelId'
     | '/channels/$guildId'
@@ -215,6 +226,7 @@ export interface FileRouteTypes {
     | '/_authenticated/account'
     | '/_authenticated/developers'
     | '/invite/$code'
+    | '/oauth2/authorize'
     | '/_authenticated/channels/$guildId'
     | '/_authenticated/channels/@me'
     | '/_authenticated/channels/$guildId/$channelId'
@@ -228,6 +240,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRouteWithChildren
   AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
   InviteCodeRoute: typeof InviteCodeRoute
+  Oauth2AuthorizeRoute: typeof Oauth2AuthorizeRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -307,6 +320,13 @@ declare module '@tanstack/react-router' {
       path: '/invite/$code'
       fullPath: '/invite/$code'
       preLoaderRoute: typeof InviteCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/oauth2/authorize': {
+      id: '/oauth2/authorize'
+      path: '/oauth2/authorize'
+      fullPath: '/oauth2/authorize'
+      preLoaderRoute: typeof Oauth2AuthorizeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/channels/$guildId': {
@@ -431,6 +451,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRouteWithChildren,
   AuthenticatedRoute: AuthenticatedRouteWithChildren,
   InviteCodeRoute: InviteCodeRoute,
+  Oauth2AuthorizeRoute: Oauth2AuthorizeRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

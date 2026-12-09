@@ -392,6 +392,33 @@ function DeveloperPortalPage() {
                     >
                       Authorize &amp; Add to Server
                     </Button>
+                    {selectedBot.dashboardUrl && (
+                      <a
+                        href={selectedBot.dashboardUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex h-8 items-center rounded-md border border-border bg-secondary px-3 text-xs font-medium text-secondary-foreground hover:bg-secondary/80"
+                      >
+                        Open Dashboard
+                      </a>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs">
+                    <span className="font-medium text-muted-foreground">OAuth2 Client ID:</span>
+                    <code className="font-mono text-foreground">{selectedBot.id}</code>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="h-6 px-2 text-xs"
+                      onClick={() => {
+                        void navigator.clipboard.writeText(selectedBot.id);
+                        toast.success("Copied Client ID");
+                      }}
+                    >
+                      <Copy className="size-3" />
+                    </Button>
                   </div>
 
                   <div className="flex flex-wrap gap-2">

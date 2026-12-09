@@ -38,6 +38,11 @@ export default defineConfig({
         ws: true,
         changeOrigin: true,
       },
+      "/milo": {
+        target: "http://127.0.0.1:3001",
+        changeOrigin: true,
+        xfwd: true,
+      },
     },
   },
   test: {

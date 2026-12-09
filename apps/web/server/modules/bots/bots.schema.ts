@@ -25,6 +25,10 @@ export const channelIdParamSchema = z.object({
   channelId: z.string().trim().min(1),
 });
 
+export const updateBotGuildConfigSchema = z.object({
+  config: z.record(z.string(), z.unknown()),
+});
+
 export {
   createBotCommandSchema,
   createBotSchema,

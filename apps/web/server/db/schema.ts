@@ -321,8 +321,58 @@ export const botApplications = pgTable("bot_applications", {
   tokenPrefix: text("token_prefix").notNull(),
   intents: integer("intents").default(127).notNull(),
   publicBot: boolean("public_bot").default(true).notNull(),
+  oauthClientSecretHash: text("oauth_client_secret_hash"),
+  oauthClientSecretPrefix: text("oauth_client_secret_prefix"),
+  redirectUris: jsonb("redirect_uris").$type<string[]>().default([]).notNull(),
+  dashboardUrl: text("dashboard_url"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
+
+export const oauthAuthorizationCodes = pgTable("oauth_authorization_codes", {
+  code: text("code").primaryKey(),
+  clientId: text("client_id")
+    .notNull()
+    .references(() => botApplications.id, { onDelete: "cascade" }),
+  userId: text("user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  redirectUri: text("redirect_uri").notNull(),
+  scope: text("scope").notNull(),
+  guildId: text("guild_id"),
+  expiresAt: timestamp("expires_at").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const oauthAccessTokens = pgTable("oauth_access_tokens", {
+  tokenHash: text("token_hash").primaryKey(),
+  clientId: text("client_id")
+    .notNull()
+    .references(() => botApplications.id, { onDelete: "cascade" }),
+  userId: text("user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  scope: text("scope").notNull(),
+  expiresAt: timestamp("expires_at").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const botGuildConfigs = pgTable(
+  "bot_guild_configs",
+  {
+    botApplicationId: text("bot_application_id")
+      .notNull()
+      .references(() => botApplications.id, { onDelete: "cascade" }),
+    guildId: text("guild_id")
+      .notNull()
+      .references(() => guilds.id, { onDelete: "cascade" }),
+    config: jsonb("config").$type<Record<string, unknown>>().default({}).notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => /* @__PURE__ */ new Date())
+      .notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.botApplicationId, table.guildId] })],
+);
 
 export const botCommands = pgTable(
   "bot_commands",

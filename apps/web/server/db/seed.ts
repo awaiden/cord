@@ -99,6 +99,9 @@ interface SeedBotSpec {
   description: string;
   token: string;
   intents: number;
+  oauthClientSecret?: string;
+  redirectUris?: string[];
+  dashboardUrl?: string | null;
 }
 
 async function ensureSeedBot(ownerId: string, spec: SeedBotSpec) {
@@ -138,6 +141,13 @@ async function ensureSeedBot(ownerId: string, spec: SeedBotSpec) {
       })
       .where(eq(userTable.id, botUserId));
 
+    const oauthPatch = spec.oauthClientSecret
+      ? {
+          oauthClientSecretHash: hashToken(spec.oauthClientSecret),
+          oauthClientSecretPrefix: spec.oauthClientSecret.slice(0, 12),
+        }
+      : {};
+
     await db
       .update(botApplications)
       .set({
@@ -147,6 +157,9 @@ async function ensureSeedBot(ownerId: string, spec: SeedBotSpec) {
         tokenPrefix: spec.token.slice(0, 12),
         intents: spec.intents,
         publicBot: true,
+        ...(spec.redirectUris ? { redirectUris: spec.redirectUris } : {}),
+        ...(spec.dashboardUrl !== undefined ? { dashboardUrl: spec.dashboardUrl } : {}),
+        ...oauthPatch,
       })
       .where(eq(botApplications.id, botAppId));
   } else {
@@ -177,6 +190,14 @@ async function ensureSeedBot(ownerId: string, spec: SeedBotSpec) {
       tokenPrefix: spec.token.slice(0, 12),
       intents: spec.intents,
       publicBot: true,
+      redirectUris: spec.redirectUris ?? [],
+      dashboardUrl: spec.dashboardUrl ?? null,
+      ...(spec.oauthClientSecret
+        ? {
+            oauthClientSecretHash: hashToken(spec.oauthClientSecret),
+            oauthClientSecretPrefix: spec.oauthClientSecret.slice(0, 12),
+          }
+        : {}),
     });
   }
 
@@ -277,6 +298,20 @@ async function seed() {
     customStatus: "Testing invites",
   });
 
+  const miloRedirectUris = Array.from(
+    new Set(
+      [
+        "http://localhost:5173/milo/callback",
+        "http://127.0.0.1:3000/milo/callback",
+        "http://127.0.0.1:3002/milo/callback",
+        "https://cord.awaiden.com/milo/callback",
+        process.env.BETTER_AUTH_URL
+          ? `${process.env.BETTER_AUTH_URL.replace(/\/+$/, "")}/milo/callback`
+          : null,
+      ].filter((uri): uri is string => Boolean(uri)),
+    ),
+  );
+
   const cordBot = await ensureSeedBot(alice.id, {
     name: "Milo",
     username: "milo",
@@ -287,6 +322,10 @@ async function seed() {
     description: "Built-in utility & community bot (/ping, /roll, /poll, /serverinfo).",
     token: DEV_CORDBOT_TOKEN,
     intents: GatewayIntents.ALL,
+    oauthClientSecret:
+      process.env.MILO_OAUTH_CLIENT_SECRET || "cord_dev_milo_oauth_secret_for_local_testing",
+    redirectUris: miloRedirectUris,
+    dashboardUrl: "/milo",
   });
 
   const modBot = await ensureSeedBot(alice.id, {

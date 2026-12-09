@@ -156,8 +156,39 @@ export interface BotDto {
   tokenPrefix?: string;
   intents: number;
   publicBot: boolean;
+  redirectUris?: string[];
+  dashboardUrl?: string | null;
+  oauthClientSecretPrefix?: string | null;
   botUser: UserSummaryDto;
   commands?: BotCommandDto[];
+}
+
+export interface OAuth2GuildDto {
+  id: string;
+  name: string;
+  description: string | null;
+  iconUrl: string | null;
+  ownerId: string;
+  permissions: string;
+  canManage: boolean;
+  botInstalled: boolean;
+}
+
+export interface OAuth2AuthorizeInfoDto {
+  bot: {
+    id: string;
+    name: string;
+    description: string | null;
+    botUserId: string;
+    publicBot: boolean;
+    botUser: UserSummaryDto;
+  };
+  scopes: string[];
+  redirectUri: string;
+  state: string | null;
+  requestedGuildId: string | null;
+  requestedPermissions: string;
+  guilds: OAuth2GuildDto[];
 }
 
 export interface BotSelfDto {
@@ -168,6 +199,9 @@ export interface BotSelfDto {
   botUserId: string;
   intents: number;
   publicBot: boolean;
+  redirectUris?: string[];
+  dashboardUrl?: string | null;
+  oauthClientSecretPrefix?: string | null;
   botUser: UserSummaryDto;
   commands: BotCommandDto[];
 }

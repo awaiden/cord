@@ -7,6 +7,7 @@ import { BadRequestError, ForbiddenError, NotFoundError } from "../../common/err
 import {
   botApplications,
   botCommands,
+  botGuildConfigs,
   channels,
   db,
   guildMembers,
@@ -155,6 +156,9 @@ export const botsService = {
         tokenPrefix: botApplications.tokenPrefix,
         intents: botApplications.intents,
         publicBot: botApplications.publicBot,
+        redirectUris: botApplications.redirectUris,
+        dashboardUrl: botApplications.dashboardUrl,
+        oauthClientSecretPrefix: botApplications.oauthClientSecretPrefix,
         createdAt: botApplications.createdAt,
         botUser: {
           id: userTable.id,
@@ -204,6 +208,7 @@ export const botsService = {
         botUserId: botApplications.botUserId,
         intents: botApplications.intents,
         publicBot: botApplications.publicBot,
+        dashboardUrl: botApplications.dashboardUrl,
         createdAt: botApplications.createdAt,
         botUser: {
           id: userTable.id,
@@ -299,6 +304,9 @@ export const botsService = {
           tokenPrefix: botApplications.tokenPrefix,
           intents: botApplications.intents,
           publicBot: botApplications.publicBot,
+          redirectUris: botApplications.redirectUris,
+          dashboardUrl: botApplications.dashboardUrl,
+          oauthClientSecretPrefix: botApplications.oauthClientSecretPrefix,
           createdAt: botApplications.createdAt,
         });
 
@@ -311,7 +319,14 @@ export const botsService = {
   async update(
     botId: string,
     ownerId: string,
-    input: { name?: string; description?: string | null; intents?: number; publicBot?: boolean },
+    input: {
+      name?: string;
+      description?: string | null;
+      intents?: number;
+      publicBot?: boolean;
+      redirectUris?: string[];
+      dashboardUrl?: string | null;
+    },
   ) {
     const [bot] = await db
       .select()
@@ -340,6 +355,9 @@ export const botsService = {
           tokenPrefix: botApplications.tokenPrefix,
           intents: botApplications.intents,
           publicBot: botApplications.publicBot,
+          redirectUris: botApplications.redirectUris,
+          dashboardUrl: botApplications.dashboardUrl,
+          oauthClientSecretPrefix: botApplications.oauthClientSecretPrefix,
           createdAt: botApplications.createdAt,
         });
 
@@ -381,6 +399,59 @@ export const botsService = {
       .where(eq(botApplications.id, botId));
 
     return { token: rawToken, tokenPrefix };
+  },
+
+  async resetClientSecret(botId: string, ownerId: string) {
+    const [bot] = await db
+      .select()
+      .from(botApplications)
+      .where(eq(botApplications.id, botId))
+      .limit(1);
+    if (!bot) {
+      throw new NotFoundError("Bot application not found");
+    }
+    if (bot.ownerId !== ownerId) {
+      throw new ForbiddenError("Only the bot owner can reset its client secret");
+    }
+
+    const rawSecret = `cord_sec_${generateBotToken()}`;
+    const oauthClientSecretHash = hashToken(rawSecret);
+    const oauthClientSecretPrefix = rawSecret.slice(0, 12);
+
+    await db
+      .update(botApplications)
+      .set({ oauthClientSecretHash, oauthClientSecretPrefix })
+      .where(eq(botApplications.id, botId));
+
+    return { clientSecret: rawSecret, oauthClientSecretPrefix };
+  },
+
+  async getGuildConfig(botId: string, guildId: string) {
+    const [row] = await db
+      .select({ config: botGuildConfigs.config })
+      .from(botGuildConfigs)
+      .where(
+        and(eq(botGuildConfigs.botApplicationId, botId), eq(botGuildConfigs.guildId, guildId)),
+      )
+      .limit(1);
+
+    return row?.config ?? {};
+  },
+
+  async setGuildConfig(botId: string, guildId: string, config: Record<string, unknown>) {
+    await db
+      .insert(botGuildConfigs)
+      .values({
+        botApplicationId: botId,
+        guildId,
+        config,
+      })
+      .onConflictDoUpdate({
+        target: [botGuildConfigs.botApplicationId, botGuildConfigs.guildId],
+        set: { config, updatedAt: new Date() },
+      });
+
+    return config;
   },
 
   async remove(botId: string, ownerId: string) {

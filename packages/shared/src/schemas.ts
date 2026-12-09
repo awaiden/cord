@@ -182,6 +182,8 @@ export const updateBotSchema = z
     description: z.string().trim().max(300).nullable().optional(),
     intents: z.number().int().min(0).max(255).optional(),
     publicBot: z.boolean().optional(),
+    redirectUris: z.array(z.string().url()).max(10).optional(),
+    dashboardUrl: z.string().trim().max(300).nullable().optional(),
   })
   .refine((v) => Object.values(v).some((val) => val !== undefined), {
     message: "At least one bot field must be provided",

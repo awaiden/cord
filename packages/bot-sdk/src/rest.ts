@@ -280,6 +280,22 @@ export class CordRestClient {
     });
   }
 
+  getGuildConfig<T = Record<string, unknown>>(guildId: string) {
+    return this.request<{ config: T }>(
+      `/api/bots/@me/guilds/${encodeURIComponent(guildId)}/config`,
+    );
+  }
+
+  setGuildConfig<T = Record<string, unknown>>(guildId: string, config: T) {
+    return this.request<{ config: T }>(
+      `/api/bots/@me/guilds/${encodeURIComponent(guildId)}/config`,
+      {
+        method: "PUT",
+        body: JSON.stringify({ config }),
+      },
+    );
+  }
+
   listGuilds() {
     return this.request<{ guilds: GuildDto[] }>("/api/guilds");
   }

@@ -63,6 +63,7 @@ export async function loadCommands<TContext = unknown>(
   bot: CordBotClient,
   dir: string,
   context?: TContext,
+  wrapExecute?: (name: string, fn: SlashCommandHandler) => SlashCommandHandler,
 ): Promise<string[]> {
   const files = await listModuleFiles(dir);
   const loaded: string[] = [];
@@ -82,9 +83,11 @@ export async function loadCommands<TContext = unknown>(
     const items = Array.isArray(resolved) ? resolved : [resolved];
     for (const item of items) {
       if (isCommandModule(item)) {
-        bot.command(item.command, item.execute);
-        const name = "toJSON" in item.command ? item.command.toJSON().name : item.command.name;
-        loaded.push(name.trim().toLowerCase());
+        const rawName = "toJSON" in item.command ? item.command.toJSON().name : item.command.name;
+        const name = rawName.trim().toLowerCase();
+        const handler = wrapExecute ? wrapExecute(name, item.execute) : item.execute;
+        bot.command(item.command, handler);
+        loaded.push(name);
       }
     }
   }

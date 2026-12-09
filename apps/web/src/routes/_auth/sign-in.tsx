@@ -18,6 +18,15 @@ export const Route = createFileRoute("/_auth/sign-in")({
   component: SignInPage,
 });
 
+function getSafeRedirect(): string {
+  if (typeof window === "undefined") return "/channels/@me";
+  const raw = new URLSearchParams(window.location.search).get("redirect");
+  if (raw && raw.startsWith("/") && !raw.startsWith("//")) {
+    return raw;
+  }
+  return "/channels/@me";
+}
+
 function SignInPage() {
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
@@ -90,7 +99,12 @@ function SignInPage() {
         return;
       }
 
-      void navigate({ to: "/channels/@me" });
+      const target = getSafeRedirect();
+      if (target !== "/channels/@me") {
+        window.location.href = target;
+      } else {
+        void navigate({ to: "/channels/@me" });
+      }
     } catch {
       setError("An unexpected error occurred. Please try again.");
     } finally {
