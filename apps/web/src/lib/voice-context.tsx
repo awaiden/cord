@@ -556,6 +556,39 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
     }
   }, [sendVoiceStateUpdate]);
 
+  useEffect(() => {
+    function handleVisibility() {
+      if (document.visibilityState === "visible" && audioCtxRef.current?.state === "suspended") {
+        void audioCtxRef.current.resume().catch(() => {});
+      }
+    }
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => document.removeEventListener("visibilitychange", handleVisibility);
+  }, []);
+
+  useEffect(() => {
+    if (typeof navigator === "undefined" || !("mediaSession" in navigator)) return;
+
+    if (!activeChannel) {
+      navigator.mediaSession.metadata = null;
+      navigator.mediaSession.playbackState = "none";
+      return;
+    }
+
+    const currentMedia = getVoiceMediaState(activeChannel.guildId);
+    const track = currentMedia?.track;
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: track ? track.title : "Cord Voice Channel",
+      artist: track?.author ?? "Cord Voice",
+      album: "Cord",
+      artwork: track?.thumbnailUrl
+        ? [{ src: track.thumbnailUrl, sizes: "512x512", type: "image/jpeg" }]
+        : [{ src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],
+    });
+    navigator.mediaSession.playbackState =
+      track && currentMedia?.status === "paused" ? "paused" : "playing";
+  }, [activeChannel, getVoiceMediaState]);
+
   const selectAudioInput = useCallback(
     async (deviceId: string) => {
       setSelectedInputId(deviceId);

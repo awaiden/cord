@@ -362,8 +362,33 @@ export function GatewayProvider({ children }: { children: React.ReactNode }) {
 
     connect();
 
+    function handleResume() {
+      if (closedByCleanup) return;
+      if (document.visibilityState === "hidden") return;
+
+      const current = wsRef.current;
+      if (!current || current.readyState === WebSocket.CLOSED || current.readyState === WebSocket.CLOSING) {
+        if (reconnectTimer !== null) {
+          window.clearTimeout(reconnectTimer);
+          reconnectTimer = null;
+        }
+        reconnectAttempt = 0;
+        connect();
+      } else if (current.readyState === WebSocket.OPEN) {
+        current.send(JSON.stringify({ op: GatewayOpcode.HEARTBEAT, d: Date.now() }));
+      }
+      void queryClient.invalidateQueries();
+    }
+
+    document.addEventListener("visibilitychange", handleResume);
+    window.addEventListener("online", handleResume);
+    window.addEventListener("pageshow", handleResume);
+
     return () => {
       closedByCleanup = true;
+      document.removeEventListener("visibilitychange", handleResume);
+      window.removeEventListener("online", handleResume);
+      window.removeEventListener("pageshow", handleResume);
       if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
       if (heartbeatTimer !== null) window.clearInterval(heartbeatTimer);
       wsRef.current?.close();
