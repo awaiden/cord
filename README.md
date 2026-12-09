@@ -1,49 +1,94 @@
-# better-bhvr
+# Cord
 
-Full-stack TypeScript template built with **Bun**, **Hono**, **Vite+**, **React 19**, **TanStack** (Router, Query, Form, Table), **Drizzle ORM** (PostgreSQL), **Better Auth**, and **shadcn/ui** (`next-themes` + `sonner`).
+**An open-source, self-hosted alternative to Discord** — built with Bun, Hono, React 19, Drizzle ORM, WebRTC, and Better Auth.
+
+Live instance: **[cord.awaiden.com](https://cord.awaiden.com)** · License: **[MIT](LICENSE)**
+
+---
 
 ## Features
 
-- **Modular Hono Backend (`server/`)**: Domain modules (`server/modules/tasks`, `server/modules/users`), centralized `AppError` handling (`server/common/errors.ts`), Zod request/param validation, rate limiting, and RBAC (`requireAuth`, `requireRole`, `optionalAuth`).
-- **End-to-End Typed RPC**: `export type AppType = typeof api` consumed by `hc<AppType>` in `src/lib/api.ts`.
-- **Authentication (`server/auth.ts` & `src/routes/_auth/`)**: Better Auth with PostgreSQL Drizzle adapter, email & password sign-in/sign-up, email verification, and password reset.
-- **Protected Dashboard (`src/routes/_authenticated/dashboard.tsx`)**: Authenticated task CRUD with TanStack Query, TanStack Form + Zod, and TanStack Table.
-- **UI & Theming**: Tailwind CSS v4, shadcn/ui (`base-nova`), `next-themes` light/dark toggle, and `sonner` toasts.
+- **Servers, Channels & Direct Messages** — Guilds with categorized text, announcement, and voice channels, invite links, friends list, and 1:1 DMs.
+- **WebRTC Voice Channels** — Peer-to-peer WebRTC audio mesh over the real-time WebSocket gateway, with a persistent voice connection bar, sidebar participant list, and a live Voice Stage with a collapsible text chat drawer.
+- **Built-in Bot Ecosystem (`@cord/bot-sdk`)** — Five first-party bots ready out of the box:
+  - **Milo** (`@cord/milo`) — Utility & server info (`/ping`, `/poll`, `/serverinfo`, welcomes)
+  - **Aegis** (`@cord/aegis`) — Moderation & server safety (`/modhelp`, moderation tools)
+  - **Chrono** (`@cord/chrono`) — Scheduled events & reminders (`/events`)
+  - **Jinx** (`@cord/jinx`) — Games & fun (`/trivia`, `/8ball`)
+  - **Lyra** (`@cord/lyra`) — Synchronized music bot (SomaFM stations, direct audio URLs, `yt-dlp`)
+- **Roles & Permissions (RBAC)** — Granular guild & channel permissions with drag-and-drop role hierarchy ordering.
+- **Authentication & Security** — Powered by Better Auth with Email/Password, Google OAuth, Two-Factor Authentication (TOTP authenticator app, Email OTP, and backup codes), and transactional emails via `@cord/emails` (React Email + SMTP).
+- **PWA & Themes** — Installable Progressive Web App with dark and light theme support.
 
-## Getting Started
+## Tech Stack
 
-1. **Install dependencies**
+- **Runtime & Package Manager**: Bun
+- **Backend**: Hono (REST + WebSocket Gateway), Drizzle ORM, PostgreSQL
+- **Frontend**: React 19, Vite+, TanStack (Router, Query, Form, Table), shadcn/ui (`@base-ui/react`), Tailwind CSS
+- **Auth & Email**: Better Auth (OAuth + 2FA), React Email, Nodemailer
+- **Realtime**: WebSockets (`/gateway`), WebRTC
 
-   ```bash
-   bun install
-   ```
+## Monorepo Layout
 
-2. **Configure environment variables**
+```text
+apps/
+  web/          # Hono API + WebSocket Gateway + React 19 PWA client
+packages/
+  shared/       # Shared Zod schemas and types
+  emails/       # React Email templates & SMTP sender
+  bot-sdk/      # SDK for building Cord bots
+  milo/         # Utility bot
+  aegis/        # Moderation bot
+  chrono/       # Events bot
+  jinx/         # Fun & trivia bot
+  lyra/         # Music bot
+```
 
+## Quick Start
+
+1. **Configure environment variables**:
    ```bash
    cp .env.example .env
    ```
+   Update `.env` with your PostgreSQL URL, `BETTER_AUTH_SECRET`, and optional Google OAuth / SMTP credentials.
 
-   Set `BETTER_AUTH_SECRET` to a random 32+ character string (e.g. `openssl rand -base64 32`).
-
-3. **Start PostgreSQL and push the schema**
-
+2. **Start PostgreSQL**:
    ```bash
-   podman compose up -d   # or: docker compose up -d
-   bun run db:push
+   docker compose up -d
+   # or: podman compose up -d
    ```
 
-4. **Run the development server**
+3. **Install dependencies, push schema, and seed**:
+   ```bash
+   bun install
+   bun run db:push
+   bun run db:seed
+   ```
 
+4. **Start development servers** (API, client, and all 5 bots):
    ```bash
    bun run dev
    ```
 
+## Self-Hosting (Docker / Dokploy)
+
+A production `Dockerfile` is included at the repository root for containerized deployments (such as Dokploy). Build and run with:
+
+```bash
+docker build -t cord .
+docker run -p 3000:3000 --env-file .env cord
+```
+
 ## Scripts
 
-- `bun run dev` — Start Vite+ dev server with Hono API
-- `bun run build` — Build client and server bundles into `dist/`
-- `bun run start` — Run the production server (`dist/index.js`)
-- `vp lint` — Run Oxlint + TypeScript typecheck
-- `vp test run` — Run Vitest test suite
-- `bun run db:generate` / `bun run db:migrate` / `bun run db:push` / `bun run db:studio` — Drizzle Kit commands
+- `bun run dev` — Start API, Vite+ client, and all bots in parallel
+- `bun run build` — Build all packages and the web app
+- `bun run start` — Start production web server and bots
+- `bun run lint` — Run Oxlint and TypeScript typechecking (`vp lint`)
+- `bun run test` — Run Vitest test suite (`vp test run`)
+- `bun run db:push` — Push Drizzle schema to PostgreSQL
+- `bun run db:seed` — Seed initial data and bots
+
+## License
+
+[MIT](LICENSE)
