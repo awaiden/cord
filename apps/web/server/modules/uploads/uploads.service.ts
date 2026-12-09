@@ -4,6 +4,7 @@ import path from "node:path";
 import { generateId } from "@cord/shared/id";
 import { BadRequestError, NotFoundError } from "../../common/errors";
 import { db, messageAttachments } from "../../db";
+import { buildS3PublicUrl, downloadFromS3, getS3Config, uploadToS3 } from "./s3";
 
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10MB
 
@@ -44,15 +45,26 @@ export const uploadsService = {
 
     const id = generateId();
     const safeFilename = path.basename(file.name || `upload${ext}`).slice(0, 120);
-    const uploadsDir = getUploadsDir();
-    await mkdir(uploadsDir, { recursive: true });
-
-    const diskName = `${id}${ext}`;
-    const storagePath = path.join(uploadsDir, diskName);
     const bytes = new Uint8Array(await file.arrayBuffer());
-    await writeFile(storagePath, bytes);
 
-    const url = `/api/uploads/${id}`;
+    let storagePath: string;
+    let url: string;
+
+    if (getS3Config()) {
+      const key = `uploads/${id}${ext}`;
+      await uploadToS3(key, bytes, normalizedType);
+      storagePath = `s3:${key}`;
+      url = buildS3PublicUrl(key) ?? `/api/uploads/${id}`;
+    } else {
+      const uploadsDir = getUploadsDir();
+      await mkdir(uploadsDir, { recursive: true });
+      const diskName = `${id}${ext}`;
+      const diskPath = path.join(uploadsDir, diskName);
+      await writeFile(diskPath, bytes);
+      storagePath = diskName;
+      url = `/api/uploads/${id}`;
+    }
+
     const [attachment] = await db
       .insert(messageAttachments)
       .values({
@@ -62,7 +74,7 @@ export const uploadsService = {
         filename: safeFilename,
         contentType: normalizedType,
         size: file.size,
-        storagePath: diskName,
+        storagePath,
         url,
       })
       .returning({
@@ -86,6 +98,18 @@ export const uploadsService = {
 
     if (!record) {
       throw new NotFoundError("Attachment not found");
+    }
+
+    if (record.storagePath.startsWith("s3:")) {
+      try {
+        const data = await downloadFromS3(record.storagePath.slice(3));
+        return {
+          record,
+          data,
+        };
+      } catch {
+        throw new NotFoundError("Attachment file missing in object storage");
+      }
     }
 
     const uploadsDir = getUploadsDir();
