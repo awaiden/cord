@@ -66,8 +66,14 @@ async function proxyMiloDashboard(rawRequest: Request): Promise<Response> {
   const targetUrl = `${MILO_DASHBOARD_URL}${incomingUrl.pathname}${incomingUrl.search}`;
 
   const headers = new Headers(rawRequest.headers);
-  headers.set("x-forwarded-host", incomingUrl.host);
-  headers.set("x-forwarded-proto", incomingUrl.protocol.replace(":", ""));
+  headers.set(
+    "x-forwarded-host",
+    rawRequest.headers.get("x-forwarded-host") ?? incomingUrl.host,
+  );
+  headers.set(
+    "x-forwarded-proto",
+    rawRequest.headers.get("x-forwarded-proto") ?? incomingUrl.protocol.replace(":", ""),
+  );
   headers.delete("host");
 
   const hasBody = rawRequest.method !== "GET" && rawRequest.method !== "HEAD";
