@@ -34,6 +34,10 @@ COPY --from=build /app/packages/chrono/dist ./packages/chrono/dist
 COPY --from=build /app/packages/jinx/dist ./packages/jinx/dist
 COPY --from=build /app/packages/lyra/dist ./packages/lyra/dist
 
+RUN apk add --no-cache python3 ca-certificates curl \
+  && curl -fsSL https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o /usr/local/bin/yt-dlp \
+  && chmod a+rx /usr/local/bin/yt-dlp
+
 USER bun
 EXPOSE 3000
 CMD ["sh", "-c", "bun run db:push && bun run db:seed && bun run start"]
