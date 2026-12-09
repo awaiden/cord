@@ -222,7 +222,7 @@ export interface VoiceTrackDto {
   id: string;
   title: string;
   url: string;
-  source: "direct" | "youtube" | "station";
+  source: "direct" | "youtube" | "soundcloud" | "station";
   durationSec: number | null;
   author?: string | null;
   thumbnailUrl?: string | null;
