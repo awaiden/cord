@@ -22,7 +22,7 @@ function getUploadsDir() {
   if (process.env.UPLOADS_DIR) {
     return path.resolve(process.env.UPLOADS_DIR);
   }
-  return path.resolve(import.meta.dirname, "../../../../data/uploads");
+  return path.resolve(process.cwd(), "data/uploads");
 }
 
 export const uploadsService = {
