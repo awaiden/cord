@@ -78,6 +78,7 @@ const humanSession: typeof auth.$Infer.Session = {
     bio: null,
     status: "online",
     customStatus: null,
+    twoFactorEnabled: false,
     createdAt: now,
     updatedAt: now,
   },

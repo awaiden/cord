@@ -224,6 +224,23 @@ describe("@cord/bot-sdk Gateway & CordBotClient", () => {
     const reactCall = restCalls.find((c) => c.method === "PUT" && c.url.includes("/reactions/"));
     expect(reactCall?.url).toContain(encodeURIComponent("🏓"));
 
+    // Dynamic registerCommand / unregisterCommand while ready
+    await bot.registerCommand({ name: "status", description: "Show status" }, async (ctx) => {
+      await ctx.reply("All systems nominal");
+    });
+    expect(bot.getRegisteredCommands().map((c) => c.name)).toEqual(["ping", "status"]);
+    const syncCallsAfterRegister = restCalls.filter(
+      (c) => c.method === "PUT" && c.url.endsWith("/api/bots/@me/commands"),
+    );
+    expect(syncCallsAfterRegister).toHaveLength(2);
+
+    await bot.unregisterCommand("ping");
+    expect(bot.getRegisteredCommands().map((c) => c.name)).toEqual(["status"]);
+    const syncCallsAfterUnregister = restCalls.filter(
+      (c) => c.method === "PUT" && c.url.endsWith("/api/bots/@me/commands"),
+    );
+    expect(syncCallsAfterUnregister).toHaveLength(3);
+
     bot.disconnect();
     expect(bot.getState()).toBe("closed");
   });
@@ -245,5 +262,64 @@ describe("@cord/bot-sdk Gateway & CordBotClient", () => {
 
     await expect(bot.connect()).rejects.toThrow(/4004/);
     expect(bot.getState()).toBe("closed");
+  });
+
+  it("covers extended REST endpoints (profile, bans, roles, channels, pins, events, invites, DMs, uploads)", async () => {
+    const calls: Array<{ method: string; path: string; contentType: string | null }> = [];
+
+    const fakeFetch: typeof fetch = vi.fn(async (input, init) => {
+      const url = new URL(String(input));
+      const headers = new Headers(init?.headers);
+      calls.push({
+        method: init?.method ?? "GET",
+        path: url.pathname + url.search,
+        contentType: headers.get("Content-Type"),
+      });
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    });
+
+    const bot = new CordBotClient({
+      token: "my_bot_token",
+      baseUrl: "http://localhost:3000",
+      fetchImpl: fakeFetch,
+    });
+
+    await bot.rest.updateMe({ customStatus: "Online" });
+    await bot.rest.searchUsers("alice");
+    await bot.rest.updateGuild("g-1", { name: "Cord HQ" });
+    await bot.rest.leaveGuild("g-1");
+    await bot.rest.listBans("g-1");
+    await bot.rest.unbanMember("g-1", "u-2");
+    await bot.rest.listGuildCommands("g-1");
+    await bot.rest.updateChannel("ch-1", { topic: "Updated" });
+    await bot.rest.deleteChannel("ch-1");
+    await bot.rest.upsertChannelOverwrite("ch-1", { targetType: "role", targetId: "r-1", allow: "1" });
+    await bot.rest.deleteChannelOverwrite("ch-1", "r-1");
+    await bot.rest.markChannelRead("ch-1", "m-1");
+    await bot.rest.listPinnedMessages("ch-1");
+    await bot.rest.createRole("g-1", { name: "Helper" });
+    await bot.rest.updateRole("g-1", "r-1", { name: "Mod" });
+    await bot.rest.reorderRoles("g-1", ["r-1"]);
+    await bot.rest.deleteRole("g-1", "r-1");
+    await bot.rest.updateEvent("g-1", "ev-1", { status: "active" });
+    await bot.rest.deleteEvent("g-1", "ev-1");
+    await bot.rest.rsvpEvent("g-1", "ev-1");
+    await bot.rest.cancelRsvpEvent("g-1", "ev-1");
+    await bot.rest.listInvites("g-1");
+    await bot.rest.createInvite("g-1", { maxUses: 5 });
+    await bot.rest.getInvite("cordhq");
+    await bot.rest.deleteInvite("cordhq");
+    await bot.rest.listDms();
+    await bot.rest.createDm("u-1");
+    await bot.rest.createGroupDm("Squad", ["u-1"]);
+    await bot.rest.addGroupDmRecipient("dm-1", "u-2");
+    await bot.rest.removeGroupDmRecipient("dm-1", "u-2");
+    await bot.rest.uploadFile(new Blob(["hello"], { type: "text/plain" }), "hello.txt");
+
+    expect(bot.rest.getUploadUrl("up-1")).toBe("http://localhost:3000/api/uploads/up-1");
+    expect(calls.find((c) => c.path === "/api/uploads")?.contentType).toBeNull();
+    expect(calls.find((c) => c.path === "/api/me")?.method).toBe("PATCH");
+    expect(calls.find((c) => c.path === "/api/users/search?q=alice")?.method).toBe("GET");
+    expect(calls.find((c) => c.path === "/api/channels/ch-1/messages/pins")?.method).toBe("GET");
   });
 });

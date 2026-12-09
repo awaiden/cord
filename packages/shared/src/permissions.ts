@@ -15,6 +15,10 @@ export const PermissionFlags = {
   MANAGE_EVENTS: 1n << 13n,
   MANAGE_BOTS: 1n << 14n,
   ADMINISTRATOR: 1n << 15n,
+  CONNECT: 1n << 16n,
+  SPEAK: 1n << 17n,
+  MUTE_MEMBERS: 1n << 18n,
+  DEAFEN_MEMBERS: 1n << 19n,
 } as const;
 
 export type PermissionKey = keyof typeof PermissionFlags;
@@ -30,14 +34,16 @@ export const DEFAULT_EVERYONE_PERMISSIONS: bigint =
   PermissionFlags.ADD_REACTIONS |
   PermissionFlags.ATTACH_FILES |
   PermissionFlags.READ_MESSAGE_HISTORY |
-  PermissionFlags.CREATE_INVITES;
+  PermissionFlags.CREATE_INVITES |
+  PermissionFlags.CONNECT |
+  PermissionFlags.SPEAK;
 
 export interface PermissionCatalogItem {
   key: PermissionKey;
   bit: bigint;
   label: string;
   description: string;
-  category: "General" | "Text" | "Moderation" | "Management";
+  category: "General" | "Text" | "Voice" | "Moderation" | "Management";
 }
 
 export const PERMISSION_CATALOG: PermissionCatalogItem[] = [
@@ -152,6 +158,34 @@ export const PERMISSION_CATALOG: PermissionCatalogItem[] = [
     label: "Administrator",
     description: "Grants all permissions and bypasses channel-specific overwrites.",
     category: "Management",
+  },
+  {
+    key: "CONNECT",
+    bit: PermissionFlags.CONNECT,
+    label: "Connect",
+    description: "Allows members to join voice channels.",
+    category: "Voice",
+  },
+  {
+    key: "SPEAK",
+    bit: PermissionFlags.SPEAK,
+    label: "Speak",
+    description: "Allows members to transmit audio in voice channels.",
+    category: "Voice",
+  },
+  {
+    key: "MUTE_MEMBERS",
+    bit: PermissionFlags.MUTE_MEMBERS,
+    label: "Mute Members",
+    description: "Allows members to mute other members in voice channels.",
+    category: "Voice",
+  },
+  {
+    key: "DEAFEN_MEMBERS",
+    bit: PermissionFlags.DEAFEN_MEMBERS,
+    label: "Deafen Members",
+    description: "Allows members to deafen other members in voice channels.",
+    category: "Voice",
   },
 ];
 

@@ -6,6 +6,7 @@ import {
   type UserStatus,
 } from "@cord/shared/gateway";
 import { generateId } from "@cord/shared/id";
+import type { VoiceMediaStateDto, VoiceStateDto } from "@cord/shared/types";
 
 export interface GatewayTransport {
   send(data: string): void;
@@ -16,6 +17,7 @@ export interface GatewayUserSummary {
   id: string;
   username: string | null;
   name: string;
+  image?: string | null;
   isBot: boolean;
   status: UserStatus;
   customStatus: string | null;
@@ -33,6 +35,7 @@ export interface GatewaySocketContext {
   customStatus: string | null;
   lastHeartbeatAt: number;
   identified: boolean;
+  messageQueue: Promise<void>;
 }
 
 export interface GatewayDeps {
@@ -56,6 +59,10 @@ export interface GatewayDeps {
   }>;
   getRelatedUserIds: (userId: string) => Promise<string[]>;
   updateUserStatus: (userId: string, status: UserStatus, customStatus?: string | null) => Promise<void>;
+  canJoinVoiceChannel: (
+    channelId: string,
+    userId: string,
+  ) => Promise<{ allowed: boolean; canSpeak: boolean; guildId: string | null }>;
 }
 
 export interface GatewayEventEnvelope {
@@ -78,6 +85,12 @@ export function createGatewayHub(
   const sockets = new Map<string, GatewaySocketContext>();
   const socketsByUser = new Map<string, Set<string>>();
   const activeStatuses = new Map<string, UserStatus>();
+  const voiceStatesByChannel = new Map<string, Map<string, VoiceStateDto>>();
+  const activeVoiceByUser = new Map<
+    string,
+    { socketId: string; guildId: string; channelId: string }
+  >();
+  const voiceMediaByChannel = new Map<string, VoiceMediaStateDto>();
   const listeners = new Set<GatewayEventListener>();
   let sequence = 0;
 
@@ -154,6 +167,71 @@ export function createGatewayHub(
     );
   }
 
+  async function leaveVoiceForUser(userId: string, expectedSocketId?: string) {
+    const active = activeVoiceByUser.get(userId);
+    if (!active) return;
+    if (expectedSocketId && active.socketId !== expectedSocketId) return;
+
+    activeVoiceByUser.delete(userId);
+    const channelMap = voiceStatesByChannel.get(active.channelId);
+    const prevState = channelMap?.get(userId);
+    if (channelMap) {
+      channelMap.delete(userId);
+      if (channelMap.size === 0) {
+        voiceStatesByChannel.delete(active.channelId);
+      }
+    }
+
+    const mediaState = voiceMediaByChannel.get(active.channelId);
+    if (mediaState && mediaState.botUserId === userId) {
+      voiceMediaByChannel.delete(active.channelId);
+      await dispatchToGuild(
+        active.guildId,
+        "VOICE_MEDIA_STATE",
+        { guildId: active.guildId, channelId: active.channelId, state: null },
+        GatewayIntents.GUILD_VOICE_STATES,
+      );
+    }
+
+    await dispatchToGuild(
+      active.guildId,
+      "VOICE_STATE_UPDATE",
+      {
+        guildId: active.guildId,
+        channelId: null,
+        userId,
+        selfMute: prevState?.selfMute ?? false,
+        selfDeaf: prevState?.selfDeaf ?? false,
+      },
+      GatewayIntents.GUILD_VOICE_STATES,
+    );
+  }
+
+  function getVoiceSnapshotForGuilds(guildIds: string[]) {
+    const guildSet = new Set(guildIds);
+    const voiceStates: Record<string, VoiceStateDto[]> = {};
+    for (const [channelId, members] of voiceStatesByChannel.entries()) {
+      const list: VoiceStateDto[] = [];
+      for (const state of members.values()) {
+        if (guildSet.has(state.guildId)) {
+          list.push(state);
+        }
+      }
+      if (list.length > 0) {
+        voiceStates[channelId] = list;
+      }
+    }
+
+    const voiceMediaStates: Record<string, VoiceMediaStateDto> = {};
+    for (const [channelId, media] of voiceMediaByChannel.entries()) {
+      if (guildSet.has(media.guildId)) {
+        voiceMediaStates[channelId] = media;
+      }
+    }
+
+    return { voiceStates, voiceMediaStates };
+  }
+
   const cleanupTimer = setInterval(() => {
     const now = Date.now();
     for (const ctx of sockets.values()) {
@@ -185,6 +263,7 @@ export function createGatewayHub(
       customStatus: null,
       lastHeartbeatAt: Date.now(),
       identified: false,
+      messageQueue: Promise.resolve(),
     };
     sockets.set(id, ctx);
 
@@ -196,7 +275,15 @@ export function createGatewayHub(
     return id;
   }
 
-  async function handleMessage(socketId: string, raw: string) {
+  function handleMessage(socketId: string, raw: string): Promise<void> {
+    const ctx = sockets.get(socketId);
+    if (!ctx) return Promise.resolve();
+    const next = ctx.messageQueue.then(() => processMessage(socketId, raw));
+    ctx.messageQueue = next.catch(() => {});
+    return next;
+  }
+
+  async function processMessage(socketId: string, raw: string) {
     const ctx = sockets.get(socketId);
     if (!ctx) return;
 
@@ -264,6 +351,7 @@ export function createGatewayHub(
       activeStatuses.set(resolvedUser.id, ctx.status);
 
       const readyData = await deps.getReadyPayload(resolvedUser.id);
+      const voiceSnapshot = getVoiceSnapshotForGuilds(readyData.guildIds);
       safeSend(ctx.transport, {
         op: GatewayOpcode.DISPATCH,
         t: "READY",
@@ -271,6 +359,8 @@ export function createGatewayHub(
         d: {
           ...readyData,
           presences: getPresenceMap(),
+          voiceStates: voiceSnapshot.voiceStates,
+          voiceMediaStates: voiceSnapshot.voiceMediaStates,
         },
       });
 
@@ -319,6 +409,136 @@ export function createGatewayHub(
         intent,
         socketId,
       );
+      return;
+    }
+
+    if (msg.op === GatewayOpcode.VOICE_STATE_UPDATE) {
+      const targetChannelId = msg.d.channelId;
+      if (!targetChannelId) {
+        await leaveVoiceForUser(ctx.userId);
+        return;
+      }
+
+      const access = await deps.canJoinVoiceChannel(targetChannelId, ctx.userId);
+      if (!access.allowed || !access.guildId) return;
+
+      const existing = activeVoiceByUser.get(ctx.userId);
+      if (existing && existing.channelId !== targetChannelId) {
+        await leaveVoiceForUser(ctx.userId);
+      }
+
+      const selfDeaf = Boolean(msg.d.selfDeaf);
+      const selfMute = !access.canSpeak ? true : Boolean(msg.d.selfMute);
+
+      let channelMap = voiceStatesByChannel.get(targetChannelId);
+      if (!channelMap) {
+        channelMap = new Map();
+        voiceStatesByChannel.set(targetChannelId, channelMap);
+      }
+
+      const prevState = channelMap.get(ctx.userId);
+      const nextState: VoiceStateDto = {
+        userId: ctx.userId,
+        guildId: access.guildId,
+        channelId: targetChannelId,
+        selfMute,
+        selfDeaf,
+        joinedAt: prevState?.joinedAt ?? new Date().toISOString(),
+        user: {
+          id: ctx.user.id,
+          name: ctx.user.name,
+          username: ctx.user.username,
+          image: ctx.user.image ?? null,
+          isBot: ctx.user.isBot,
+          status: ctx.status,
+          customStatus: ctx.customStatus,
+        },
+      };
+
+      channelMap.set(ctx.userId, nextState);
+      activeVoiceByUser.set(ctx.userId, {
+        socketId,
+        guildId: access.guildId,
+        channelId: targetChannelId,
+      });
+
+      await dispatchToGuild(
+        access.guildId,
+        "VOICE_STATE_UPDATE",
+        nextState,
+        GatewayIntents.GUILD_VOICE_STATES,
+      );
+      return;
+    }
+
+    if (msg.op === GatewayOpcode.VOICE_SIGNAL) {
+      const senderVoice = activeVoiceByUser.get(ctx.userId);
+      const targetVoice = activeVoiceByUser.get(msg.d.targetUserId);
+      if (
+        !senderVoice ||
+        !targetVoice ||
+        senderVoice.channelId !== msg.d.channelId ||
+        targetVoice.channelId !== msg.d.channelId
+      ) {
+        return;
+      }
+
+      const targetSocket = sockets.get(targetVoice.socketId);
+      if (!targetSocket || !targetSocket.identified) return;
+
+      safeSend(targetSocket.transport, {
+        op: GatewayOpcode.DISPATCH,
+        t: "VOICE_SIGNAL",
+        s: nextSeq(),
+        d: {
+          channelId: msg.d.channelId,
+          fromUserId: ctx.userId,
+          signal: msg.d.signal,
+        },
+      });
+      return;
+    }
+
+    if (msg.op === GatewayOpcode.VOICE_MEDIA_STATE) {
+      const senderVoice = activeVoiceByUser.get(ctx.userId);
+      if (!senderVoice || senderVoice.channelId !== msg.d.channelId) {
+        return;
+      }
+
+      const incoming = msg.d.state;
+      if (!incoming || (incoming.status === "stopped" && !incoming.track)) {
+        voiceMediaByChannel.delete(msg.d.channelId);
+        await dispatchToGuild(
+          senderVoice.guildId,
+          "VOICE_MEDIA_STATE",
+          {
+            guildId: senderVoice.guildId,
+            channelId: msg.d.channelId,
+            state: null,
+          },
+          GatewayIntents.GUILD_VOICE_STATES,
+        );
+        return;
+      }
+
+      const normalized: VoiceMediaStateDto = {
+        ...incoming,
+        guildId: senderVoice.guildId,
+        channelId: msg.d.channelId,
+        botUserId: ctx.userId,
+        updatedAt: new Date().toISOString(),
+      };
+      voiceMediaByChannel.set(msg.d.channelId, normalized);
+      await dispatchToGuild(
+        senderVoice.guildId,
+        "VOICE_MEDIA_STATE",
+        {
+          guildId: senderVoice.guildId,
+          channelId: msg.d.channelId,
+          state: normalized,
+        },
+        GatewayIntents.GUILD_VOICE_STATES,
+      );
     }
   }
 
@@ -328,6 +548,8 @@ export function createGatewayHub(
     sockets.delete(socketId);
 
     if (ctx.userId) {
+      await leaveVoiceForUser(ctx.userId, socketId);
+
       const userSockets = socketsByUser.get(ctx.userId);
       if (userSockets) {
         userSockets.delete(socketId);
@@ -397,11 +619,30 @@ export function createGatewayHub(
     return () => listeners.delete(listener);
   }
 
+  async function evictVoiceChannel(channelId: string) {
+    const channelMap = voiceStatesByChannel.get(channelId);
+    if (!channelMap) return;
+    const userIds = Array.from(channelMap.keys());
+    for (const uid of userIds) {
+      await leaveVoiceForUser(uid);
+    }
+  }
+
+  async function evictUserFromGuildVoice(guildId: string, userId: string) {
+    const active = activeVoiceByUser.get(userId);
+    if (active && active.guildId === guildId) {
+      await leaveVoiceForUser(userId);
+    }
+  }
+
   function destroy() {
     clearInterval(cleanupTimer);
     sockets.clear();
     socketsByUser.clear();
     activeStatuses.clear();
+    voiceStatesByChannel.clear();
+    activeVoiceByUser.clear();
+    voiceMediaByChannel.clear();
     listeners.clear();
   }
 
@@ -413,6 +654,8 @@ export function createGatewayHub(
     dispatchToGuild,
     dispatchToChannel,
     dispatchToUsers,
+    evictVoiceChannel,
+    evictUserFromGuildVoice,
     onEvent,
     destroy,
     get connectionCount() {

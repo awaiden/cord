@@ -22,6 +22,16 @@ export default defineConfig({
     },
   },
   test: {
-    projects: ["packages/shared", "packages/bot-sdk", "packages/cordbot", "apps/web"],
+    projects: [
+      "packages/shared",
+      "packages/emails",
+      "packages/bot-sdk",
+      "packages/milo",
+      "packages/aegis",
+      "packages/chrono",
+      "packages/jinx",
+      "packages/lyra",
+      "apps/web",
+    ],
   },
 });

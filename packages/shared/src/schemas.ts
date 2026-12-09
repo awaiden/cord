@@ -75,7 +75,7 @@ export const moderationReasonSchema = z.object({
   reason: z.string().trim().max(240).optional(),
 });
 
-export const guildChannelTypeSchema = z.enum(["category", "text", "announcement"]);
+export const guildChannelTypeSchema = z.enum(["category", "text", "announcement", "voice"]);
 
 export const createChannelSchema = z.object({
   name: z
@@ -172,7 +172,7 @@ export const createBotSchema = z.object({
   name: z.string().trim().min(2).max(48),
   username: usernameSchema.optional(),
   description: z.string().trim().max(300).optional(),
-  intents: z.number().int().min(0).max(127).default(127),
+  intents: z.number().int().min(0).max(255).default(255),
   publicBot: z.boolean().default(true),
 });
 
@@ -180,7 +180,7 @@ export const updateBotSchema = z
   .object({
     name: z.string().trim().min(2).max(48).optional(),
     description: z.string().trim().max(300).nullable().optional(),
-    intents: z.number().int().min(0).max(127).optional(),
+    intents: z.number().int().min(0).max(255).optional(),
     publicBot: z.boolean().optional(),
   })
   .refine((v) => Object.values(v).some((val) => val !== undefined), {

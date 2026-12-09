@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { ArrowDown, ArrowUp, Bot, Plus, Shield, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Bot, GripVertical, Plus, Shield, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import {
@@ -11,6 +11,7 @@ import {
   serializePermissions,
 } from "@cord/shared/permissions";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -54,6 +55,11 @@ export function GuildSettingsModal({
   const [selectedRoleId, setSelectedRoleId] = useState<string>(roles[0]?.id ?? "");
   const [newRoleName, setNewRoleName] = useState("");
   const [newRoleColor, setNewRoleColor] = useState("#5865f2");
+  const [draggedRoleId, setDraggedRoleId] = useState<string | null>(null);
+  const [dropTarget, setDropTarget] = useState<{
+    roleId: string;
+    position: "before" | "after";
+  } | null>(null);
 
   // Channel overwrites state
   const nonCatChannels = channels.filter((c) => c.type !== "category");
@@ -291,6 +297,23 @@ export function GuildSettingsModal({
     reorderRolesMutation.mutate(next.map((r) => r.id));
   }
 
+  function reorderByDrag(fromRoleId: string, toRoleId: string, position: "before" | "after") {
+    if (fromRoleId === toRoleId) return;
+    const displayEditable = sortedRoles.filter((r) => !r.isEveryone);
+    const fromIdx = displayEditable.findIndex((r) => r.id === fromRoleId);
+    if (fromIdx === -1) return;
+
+    const [moved] = displayEditable.splice(fromIdx, 1);
+    if (!moved) return;
+
+    const toIdx = displayEditable.findIndex((r) => r.id === toRoleId);
+    if (toIdx === -1) return;
+
+    const insertIdx = position === "before" ? toIdx : toIdx + 1;
+    displayEditable.splice(insertIdx, 0, moved);
+    reorderRolesMutation.mutate([...displayEditable].reverse().map((r) => r.id));
+  }
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-0 backdrop-blur-xs sm:p-4">
       <div className="flex h-dvh w-full flex-col overflow-hidden rounded-none border-border bg-card shadow-2xl sm:h-[82vh] sm:max-w-4xl sm:flex-row sm:rounded-xl sm:border">
@@ -369,11 +392,13 @@ export function GuildSettingsModal({
                     className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
                   >
                     <option value="">None</option>
-                    {nonCatChannels.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        #{c.name}
-                      </option>
-                    ))}
+                    {nonCatChannels
+                      .filter((c) => c.type === "text" || c.type === "announcement")
+                      .map((c) => (
+                        <option key={c.id} value={c.id}>
+                          #{c.name}
+                        </option>
+                      ))}
                   </select>
                 </div>
                 {canManageGuild && (
@@ -437,49 +462,98 @@ export function GuildSettingsModal({
                   )}
 
                   <div className="space-y-1">
-                    {sortedRoles.map((r) => (
-                      <div
-                        key={r.id}
-                        className={cn(
-                          "flex items-center justify-between rounded-md px-2 py-1.5 text-xs",
-                          selectedRole?.id === r.id
-                            ? "bg-accent font-medium text-accent-foreground"
-                            : "hover:bg-muted",
-                        )}
-                      >
-                        <button
-                          type="button"
-                          onClick={() => setSelectedRoleId(r.id)}
-                          className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                    {sortedRoles.map((r) => {
+                      const canDrag = canManageRoles && !r.isEveryone;
+                      const isDragging = draggedRoleId === r.id;
+                      const isDropBefore =
+                        dropTarget?.roleId === r.id && dropTarget.position === "before";
+                      const isDropAfter =
+                        dropTarget?.roleId === r.id && dropTarget.position === "after";
+
+                      return (
+                        <div
+                          key={r.id}
+                          draggable={canDrag}
+                          onDragStart={(e) => {
+                            if (!canDrag) return;
+                            setDraggedRoleId(r.id);
+                            e.dataTransfer.effectAllowed = "move";
+                            e.dataTransfer.setData("text/plain", r.id);
+                          }}
+                          onDragOver={(e) => {
+                            if (!canDrag || !draggedRoleId || draggedRoleId === r.id) return;
+                            e.preventDefault();
+                            e.dataTransfer.dropEffect = "move";
+                            const rect = e.currentTarget.getBoundingClientRect();
+                            const position =
+                              e.clientY < rect.top + rect.height / 2 ? "before" : "after";
+                            setDropTarget({ roleId: r.id, position });
+                          }}
+                          onDragLeave={() => {
+                            setDropTarget((prev) => (prev?.roleId === r.id ? null : prev));
+                          }}
+                          onDrop={(e) => {
+                            e.preventDefault();
+                            if (!canDrag || !draggedRoleId) return;
+                            const pos =
+                              dropTarget?.roleId === r.id ? dropTarget.position : "before";
+                            reorderByDrag(draggedRoleId, r.id, pos);
+                            setDraggedRoleId(null);
+                            setDropTarget(null);
+                          }}
+                          onDragEnd={() => {
+                            setDraggedRoleId(null);
+                            setDropTarget(null);
+                          }}
+                          className={cn(
+                            "flex items-center justify-between rounded-md px-2 py-1.5 text-xs transition",
+                            selectedRole?.id === r.id
+                              ? "bg-accent font-medium text-accent-foreground"
+                              : "hover:bg-muted",
+                            isDragging && "opacity-50",
+                            isDropBefore && "border-t-2 border-primary",
+                            isDropAfter && "border-b-2 border-primary",
+                          )}
                         >
-                          <span
-                            className="size-2.5 shrink-0 rounded-full"
-                            style={{ backgroundColor: r.color }}
-                          />
-                          <span className="truncate">{r.name}</span>
-                        </button>
-                        {canManageRoles && !r.isEveryone && (
-                          <div className="flex items-center">
+                          <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                            {canDrag && (
+                              <GripVertical className="size-3.5 shrink-0 cursor-grab text-muted-foreground/70 active:cursor-grabbing" />
+                            )}
                             <button
                               type="button"
-                              onClick={() => moveRole(r.id, "up")}
-                              className="p-0.5 text-muted-foreground hover:text-foreground"
-                              title="Move up"
+                              onClick={() => setSelectedRoleId(r.id)}
+                              className="flex min-w-0 flex-1 items-center gap-2 text-left"
                             >
-                              <ArrowUp className="size-3" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => moveRole(r.id, "down")}
-                              className="p-0.5 text-muted-foreground hover:text-foreground"
-                              title="Move down"
-                            >
-                              <ArrowDown className="size-3" />
+                              <span
+                                className="size-2.5 shrink-0 rounded-full"
+                                style={{ backgroundColor: r.color }}
+                              />
+                              <span className="truncate">{r.name}</span>
                             </button>
                           </div>
-                        )}
-                      </div>
-                    ))}
+                          {canDrag && (
+                            <div className="flex items-center">
+                              <button
+                                type="button"
+                                onClick={() => moveRole(r.id, "up")}
+                                className="p-0.5 text-muted-foreground hover:text-foreground"
+                                title="Move up"
+                              >
+                                <ArrowUp className="size-3" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => moveRole(r.id, "down")}
+                                className="p-0.5 text-muted-foreground hover:text-foreground"
+                                title="Move down"
+                              >
+                                <ArrowDown className="size-3" />
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
 
@@ -507,13 +581,12 @@ export function GuildSettingsModal({
                     {!selectedRole.isEveryone && canManageRoles && (
                       <div className="flex flex-wrap items-center gap-4 text-xs">
                         <label className="flex items-center gap-2">
-                          <input
-                            type="checkbox"
+                          <Checkbox
                             checked={selectedRole.hoist}
-                            onChange={(e) =>
+                            onCheckedChange={(nextChecked) =>
                               updateRoleMutation.mutate({
                                 roleId: selectedRole.id,
-                                patch: { hoist: e.target.checked },
+                                patch: { hoist: Boolean(nextChecked) },
                               })
                             }
                           />
@@ -549,12 +622,11 @@ export function GuildSettingsModal({
                               <div className="font-medium">{perm.label}</div>
                               <div className="text-muted-foreground">{perm.description}</div>
                             </div>
-                            <input
-                              type="checkbox"
+                            <Checkbox
                               disabled={!canManageRoles}
                               checked={enabled}
-                              onChange={() => {
-                                const next = enabled ? mask & ~perm.bit : mask | perm.bit;
+                              onCheckedChange={(nextChecked) => {
+                                const next = nextChecked ? mask | perm.bit : mask & ~perm.bit;
                                 updateRoleMutation.mutate({
                                   roleId: selectedRole.id,
                                   patch: { permissions: serializePermissions(next) },

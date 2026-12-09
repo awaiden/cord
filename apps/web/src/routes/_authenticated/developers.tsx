@@ -8,6 +8,7 @@ import { PERMISSION_CATALOG, serializePermissions } from "@cord/shared/permissio
 import { useMobileNav } from "@/components/discord/mobile-nav-context";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { apiFetch, type BotDto, type GuildDto } from "@/lib/api";
@@ -26,11 +27,6 @@ function DeveloperPortalPage() {
     null,
   );
   const [selectedBotId, setSelectedBotId] = useState<string>("");
-
-  // Add command state
-  const [cmdName, setCmdName] = useState("");
-  const [cmdDesc, setCmdDesc] = useState("");
-  const [cmdOptionName, setCmdOptionName] = useState("");
 
   // Install to guild state
   const [installGuildId, setInstallGuildId] = useState("");
@@ -101,38 +97,6 @@ function DeveloperPortalPage() {
       setSelectedBotId("");
       void queryClient.invalidateQueries({ queryKey: ["bots"] });
       toast.success("Bot deleted");
-    },
-    onError: (err) => toast.error(err.message),
-  });
-
-  const createCmdMutation = useMutation({
-    mutationFn: (botId: string) =>
-      apiFetch(`/api/bots/${botId}/commands`, {
-        method: "POST",
-        body: JSON.stringify({
-          name: cmdName.trim().toLowerCase(),
-          description: cmdDesc.trim(),
-          options: cmdOptionName.trim()
-            ? [{ name: cmdOptionName.trim().toLowerCase(), description: "Input parameter", required: false }]
-            : [],
-        }),
-      }),
-    onSuccess: () => {
-      setCmdName("");
-      setCmdDesc("");
-      setCmdOptionName("");
-      void queryClient.invalidateQueries({ queryKey: ["bots"] });
-      toast.success("Slash command registered");
-    },
-    onError: (err) => toast.error(err.message),
-  });
-
-  const deleteCmdMutation = useMutation({
-    mutationFn: ({ botId, cmdId }: { botId: string; cmdId: string }) =>
-      apiFetch(`/api/bots/${botId}/commands/${cmdId}`, { method: "DELETE" }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["bots"] });
-      toast.success("Command removed");
     },
     onError: (err) => toast.error(err.message),
   });
@@ -329,13 +293,12 @@ function DeveloperPortalPage() {
                               <div className="font-medium">{item.label}</div>
                               <div className="text-muted-foreground">{item.description}</div>
                             </div>
-                            <input
-                              type="checkbox"
+                            <Checkbox
                               checked={enabled}
-                              onChange={() => {
-                                const next = enabled
-                                  ? selectedBot.intents & ~item.bit
-                                  : selectedBot.intents | item.bit;
+                              onCheckedChange={(nextChecked) => {
+                                const next = nextChecked
+                                  ? selectedBot.intents | item.bit
+                                  : selectedBot.intents & ~item.bit;
                                 updateBotMutation.mutate({
                                   botId: selectedBot.id,
                                   patch: { intents: next },
@@ -357,58 +320,48 @@ function DeveloperPortalPage() {
                     <Terminal className="size-4 text-primary" /> Slash Commands
                   </CardTitle>
                 </CardHeader>
-                <CardContent className="space-y-4">
-                  <form
-                    className="grid gap-2 sm:grid-cols-[1fr_1.5fr_1fr_auto]"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      createCmdMutation.mutate(selectedBot.id);
-                    }}
-                  >
-                    <Input
-                      placeholder="name (e.g. status)"
-                      value={cmdName}
-                      onChange={(e) => setCmdName(e.target.value)}
-                      required
-                    />
-                    <Input
-                      placeholder="Description"
-                      value={cmdDesc}
-                      onChange={(e) => setCmdDesc(e.target.value)}
-                      required
-                    />
-                    <Input
-                      placeholder="Optional arg name"
-                      value={cmdOptionName}
-                      onChange={(e) => setCmdOptionName(e.target.value)}
-                    />
-                    <Button type="submit" size="sm">
-                      Add
-                    </Button>
-                  </form>
+                <CardContent className="space-y-3">
+                  <p className="text-xs text-muted-foreground">
+                    Slash commands are registered dynamically by the bot via{" "}
+                    <code className="font-mono text-foreground">@cord/bot-sdk</code> (
+                    <code className="font-mono text-foreground">PUT /api/bots/@me/commands</code>)
+                    when it connects.
+                  </p>
 
-                  <div className="space-y-1.5">
-                    {(selectedBot.commands ?? []).map((cmd) => (
-                      <div
-                        key={cmd.id}
-                        className="flex items-center justify-between rounded-lg border border-border px-3 py-2 text-xs"
-                      >
-                        <div>
-                          <span className="font-mono font-semibold text-primary">/{cmd.name}</span>
-                          <span className="ml-2 text-muted-foreground">{cmd.description}</span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            deleteCmdMutation.mutate({ botId: selectedBot.id, cmdId: cmd.id })
-                          }
-                          className="text-muted-foreground hover:text-destructive"
+                  {(selectedBot.commands ?? []).length === 0 ? (
+                    <div className="rounded-lg border border-dashed border-border px-3 py-4 text-center text-xs text-muted-foreground">
+                      No commands synced yet. Start your bot process to register its slash commands.
+                    </div>
+                  ) : (
+                    <div className="space-y-1.5">
+                      {(selectedBot.commands ?? []).map((cmd) => (
+                        <div
+                          key={cmd.id}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-xs"
                         >
-                          <Trash2 className="size-3.5" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
+                          <div>
+                            <span className="font-mono font-semibold text-primary">
+                              /{cmd.name}
+                            </span>
+                            <span className="ml-2 text-muted-foreground">{cmd.description}</span>
+                          </div>
+                          {cmd.optionsSchema.length > 0 && (
+                            <div className="flex flex-wrap gap-1">
+                              {cmd.optionsSchema.map((opt) => (
+                                <span
+                                  key={opt.name}
+                                  className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
+                                >
+                                  {opt.name}
+                                  {opt.required ? "*" : ""}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </CardContent>
               </Card>
 

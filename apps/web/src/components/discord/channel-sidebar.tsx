@@ -5,11 +5,14 @@ import {
   ChevronDown,
   ChevronRight,
   Hash,
+  HeadphoneOff,
   LogOut,
   Megaphone,
+  MicOff,
   Plus,
   Settings,
   UserPlus,
+  Volume2,
   X,
 } from "lucide-react";
 import { useState } from "react";
@@ -25,7 +28,10 @@ import {
   type GuildDto,
   type GuildEventDto,
 } from "@/lib/api";
+import { useGateway } from "@/lib/gateway-client";
+import { useVoice } from "@/lib/voice-context";
 import { useMobileNav } from "./mobile-nav-context";
+import { UserAvatar } from "./user-avatar";
 import { UserBar } from "./user-bar";
 
 export function ChannelSidebar({
@@ -54,11 +60,16 @@ export function ChannelSidebar({
   const [collapsedCats, setCollapsedCats] = useState<Record<string, boolean>>({});
   const [createChannelOpen, setCreateChannelOpen] = useState(false);
   const [channelName, setChannelName] = useState("");
-  const [channelType, setChannelType] = useState<"text" | "announcement" | "category">("text");
+  const [channelType, setChannelType] = useState<"text" | "voice" | "announcement" | "category">(
+    "text",
+  );
   const [channelParentId, setChannelParentId] = useState<string>("");
   const [channelTopic, setChannelTopic] = useState("");
   const [inviteOpen, setInviteOpen] = useState(false);
   const [createdInviteCode, setCreatedInviteCode] = useState<string | null>(null);
+
+  const { getVoiceParticipants } = useGateway();
+  const { activeChannel, joinVoice, speakingUsers } = useVoice();
 
   const canManageChannels = hasPermission(myPermissions, PermissionFlags.MANAGE_CHANNELS);
   const canCreateInvites = hasPermission(myPermissions, PermissionFlags.CREATE_INVITES);
@@ -125,29 +136,81 @@ export function ChannelSidebar({
 
   function renderChannelRow(ch: ChannelDto) {
     const active = pathname === `/channels/${guild.id}/${ch.id}`;
-    const Icon = ch.type === "announcement" ? Megaphone : Hash;
+    const isVoice = ch.type === "voice";
+    const Icon = ch.type === "announcement" ? Megaphone : isVoice ? Volume2 : Hash;
+    const voiceParticipants = isVoice ? getVoiceParticipants(ch.id) : [];
+    const isConnectedHere = activeChannel?.channelId === ch.id;
+    const canConnect = hasPermission(ch.permissions, PermissionFlags.CONNECT);
 
     return (
-      <Link
-        key={ch.id}
-        to="/channels/$guildId/$channelId"
-        params={{ guildId: guild.id, channelId: ch.id }}
-        onClick={closeNav}
-        className={cn(
-          "group flex items-center justify-between rounded-md px-2 py-1.5 text-sm transition",
-          active
-            ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
-            : ch.unread
-              ? "font-medium text-foreground hover:bg-sidebar-accent/60"
-              : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground",
+      <div key={ch.id} className="space-y-0.5">
+        <Link
+          to="/channels/$guildId/$channelId"
+          params={{ guildId: guild.id, channelId: ch.id }}
+          onClick={() => {
+            closeNav();
+            if (isVoice && !isConnectedHere && canConnect) {
+              void joinVoice({
+                guildId: guild.id,
+                channelId: ch.id,
+                channelName: ch.name,
+                guildName: guild.name,
+              });
+            }
+          }}
+          className={cn(
+            "group flex items-center justify-between rounded-md px-2 py-1.5 text-sm transition",
+            active
+              ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
+              : ch.unread
+                ? "font-medium text-foreground hover:bg-sidebar-accent/60"
+                : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground",
+          )}
+        >
+          <span className="flex min-w-0 items-center gap-2">
+            <Icon className={cn("size-4 shrink-0 opacity-75", isConnectedHere && "text-emerald-500")} />
+            <span className="truncate">{ch.name}</span>
+          </span>
+          {ch.unread && !active && !isVoice && (
+            <span className="size-2 shrink-0 rounded-full bg-primary" />
+          )}
+        </Link>
+
+        {isVoice && voiceParticipants.length > 0 && (
+          <div className="space-y-0.5 pl-6">
+            {voiceParticipants.map((p) => {
+              const isSpeaking = Boolean(speakingUsers[p.userId]);
+              return (
+                <div
+                  key={p.userId}
+                  className="flex items-center justify-between gap-2 rounded-md px-2 py-1 text-xs text-muted-foreground"
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    <div
+                      className={cn(
+                        "rounded-full transition-shadow",
+                        isSpeaking && "ring-2 ring-emerald-500",
+                      )}
+                    >
+                      <UserAvatar name={p.user.name} image={p.user.image} isBot={p.user.isBot} size="sm" />
+                    </div>
+                    <span className="truncate text-foreground/90">{p.user.name}</span>
+                    {p.user.isBot && (
+                      <span className="rounded bg-primary/15 px-1 py-0.5 text-[9px] font-semibold text-primary uppercase">
+                        Bot
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1">
+                    {p.selfMute && <MicOff className="size-3 text-rose-500" />}
+                    {p.selfDeaf && <HeadphoneOff className="size-3 text-rose-500" />}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         )}
-      >
-        <span className="flex min-w-0 items-center gap-2">
-          <Icon className="size-4 shrink-0 opacity-75" />
-          <span className="truncate">{ch.name}</span>
-        </span>
-        {ch.unread && !active && <span className="size-2 shrink-0 rounded-full bg-primary" />}
-      </Link>
+      </div>
     );
   }
 
@@ -337,8 +400,8 @@ export function ChannelSidebar({
             >
               <div className="space-y-1.5">
                 <Label>Channel Type</Label>
-                <div className="grid grid-cols-3 gap-2">
-                  {(["text", "announcement", "category"] as const).map((t) => (
+                <div className="grid grid-cols-2 gap-2">
+                  {(["text", "voice", "announcement", "category"] as const).map((t) => (
                     <button
                       key={t}
                       type="button"

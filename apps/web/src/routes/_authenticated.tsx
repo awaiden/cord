@@ -4,6 +4,7 @@ import { GuildRail } from "@/components/discord/guild-rail";
 import { MobileNavProvider, useMobileNav } from "@/components/discord/mobile-nav-context";
 import { useSession } from "@/lib/auth-client";
 import { GatewayProvider } from "@/lib/gateway-client";
+import { VoiceProvider } from "@/lib/voice-context";
 
 export const Route = createFileRoute("/_authenticated")({
   component: AuthenticatedLayout,
@@ -53,9 +54,11 @@ function AuthenticatedLayout() {
 
   return (
     <GatewayProvider>
-      <MobileNavProvider>
-        <AuthenticatedShell />
-      </MobileNavProvider>
+      <VoiceProvider>
+        <MobileNavProvider>
+          <AuthenticatedShell />
+        </MobileNavProvider>
+      </VoiceProvider>
     </GatewayProvider>
   );
 }

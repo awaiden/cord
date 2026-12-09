@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { Menu } from "lucide-react";
+import { Menu, ShieldCheck } from "lucide-react";
+import QRCode from "qrcode";
 import { toast } from "sonner";
 import { useMobileNav } from "@/components/discord/mobile-nav-context";
 import { usePwa } from "@/components/pwa/pwa-context";
@@ -98,6 +99,268 @@ function PwaCard() {
           </p>
         )}
       </CardFooter>
+    </Card>
+  );
+}
+
+function TwoFactorCard({
+  enabled,
+  onChanged,
+}: {
+  enabled: boolean;
+  onChanged: () => Promise<unknown>;
+}) {
+  const [password, setPassword] = useState("");
+  const [totpUri, setTotpUri] = useState<string | null>(null);
+  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
+  const [backupCodes, setBackupCodes] = useState<string[] | null>(null);
+  const [verifyCode, setVerifyCode] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const secret = totpUri ? new URL(totpUri).searchParams.get("secret") : null;
+
+  async function handleEnable(e: React.FormEvent) {
+    e.preventDefault();
+    if (!password) return;
+    setBusy(true);
+    try {
+      const res = await authClient.twoFactor.enable({ password });
+      if (res.error) {
+        toast.error(res.error.message ?? "Failed to enable 2FA");
+        return;
+      }
+      const uri = res.data && "totpURI" in res.data ? res.data.totpURI : null;
+      const codes = res.data && "backupCodes" in res.data ? res.data.backupCodes : null;
+      setTotpUri(uri);
+      setBackupCodes(codes);
+      if (uri) {
+        const dataUrl = await QRCode.toDataURL(uri, { width: 192, margin: 1 });
+        setQrDataUrl(dataUrl);
+      }
+      setPassword("");
+    } catch {
+      toast.error("Failed to start 2FA setup");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleVerifySetup(e: React.FormEvent) {
+    e.preventDefault();
+    if (!verifyCode.trim()) return;
+    setBusy(true);
+    try {
+      const res = await authClient.twoFactor.verifyTotp({ code: verifyCode.trim() });
+      if (res.error) {
+        toast.error(res.error.message ?? "Invalid 6-digit code");
+        return;
+      }
+      setTotpUri(null);
+      setQrDataUrl(null);
+      setVerifyCode("");
+      await onChanged();
+      toast.success("Two-factor authentication enabled");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleRegenerateCodes() {
+    if (!password) {
+      toast.error("Enter your password first");
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await authClient.twoFactor.generateBackupCodes({ password });
+      if (res.error) {
+        toast.error(res.error.message ?? "Failed to regenerate backup codes");
+        return;
+      }
+      setBackupCodes(res.data?.backupCodes ?? null);
+      setPassword("");
+      toast.success("New backup codes generated");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleDisable() {
+    if (!password) {
+      toast.error("Enter your password first");
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await authClient.twoFactor.disable({ password });
+      if (res.error) {
+        toast.error(res.error.message ?? "Failed to disable 2FA");
+        return;
+      }
+      setTotpUri(null);
+      setQrDataUrl(null);
+      setBackupCodes(null);
+      setPassword("");
+      await onChanged();
+      toast.success("Two-factor authentication disabled");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="size-5 text-primary" />
+            <CardTitle>Two-Factor Authentication (2FA)</CardTitle>
+          </div>
+          <span
+            className={
+              enabled
+                ? "rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-medium text-emerald-400"
+                : "rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground"
+            }
+          >
+            {enabled ? "Enabled" : "Disabled"}
+          </span>
+        </div>
+        <CardDescription>
+          Protect your account with an authenticator app, email verification codes, and backup
+          codes.
+        </CardDescription>
+      </CardHeader>
+
+      <CardContent className="space-y-4">
+        {!enabled && !totpUri && (
+          <form onSubmit={handleEnable} className="space-y-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="tfa-enable-password">Confirm your password to enable 2FA</Label>
+              <PasswordInput
+                id="tfa-enable-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                autoComplete="current-password"
+              />
+            </div>
+            <Button type="submit" disabled={busy || !password}>
+              {busy ? "Setting up..." : "Enable 2FA"}
+            </Button>
+          </form>
+        )}
+
+        {totpUri && (
+          <div className="space-y-4 rounded-lg border border-border bg-muted/30 p-4">
+            <p className="text-sm font-medium">
+              1. Scan this QR code with your authenticator app (Google Authenticator, 1Password,
+              Authy):
+            </p>
+            {qrDataUrl && (
+              <div className="inline-block rounded-lg bg-white p-2">
+                <img src={qrDataUrl} alt="2FA QR Code" className="size-40" />
+              </div>
+            )}
+            {secret && (
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="text-muted-foreground">Manual key:</span>
+                <code className="rounded bg-muted px-2 py-1 font-mono">{secret}</code>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    void navigator.clipboard.writeText(secret);
+                    toast.success("Copied secret key");
+                  }}
+                >
+                  Copy
+                </Button>
+              </div>
+            )}
+
+            <form onSubmit={handleVerifySetup} className="space-y-2">
+              <Label htmlFor="tfa-verify-code">2. Enter the 6-digit code from your app</Label>
+              <div className="flex gap-2">
+                <Input
+                  id="tfa-verify-code"
+                  value={verifyCode}
+                  onChange={(e) => setVerifyCode(e.target.value)}
+                  placeholder="123456"
+                  className="max-w-48 font-mono"
+                  required
+                />
+                <Button type="submit" disabled={busy || !verifyCode.trim()}>
+                  {busy ? "Verifying..." : "Verify & Activate"}
+                </Button>
+              </div>
+            </form>
+          </div>
+        )}
+
+        {backupCodes && backupCodes.length > 0 && (
+          <div className="space-y-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-4">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-amber-300">
+                Save these backup codes in a safe place
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  void navigator.clipboard.writeText(backupCodes.join("\n"));
+                  toast.success("Copied backup codes");
+                }}
+              >
+                Copy all
+              </Button>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5 font-mono text-xs sm:grid-cols-4">
+              {backupCodes.map((c) => (
+                <div key={c} className="rounded bg-background/80 px-2 py-1 text-center">
+                  {c}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {enabled && !totpUri && (
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="tfa-manage-password">
+                Enter password to manage or disable 2FA
+              </Label>
+              <PasswordInput
+                id="tfa-manage-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete="current-password"
+              />
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy || !password}
+                onClick={() => void handleRegenerateCodes()}
+              >
+                Regenerate Backup Codes
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                disabled={busy || !password}
+                onClick={() => void handleDisable()}
+              >
+                Disable 2FA
+              </Button>
+            </div>
+          </div>
+        )}
+      </CardContent>
     </Card>
   );
 }
@@ -309,6 +572,8 @@ function AccountPage() {
             </form>
           </Card>
         </div>
+
+        <TwoFactorCard enabled={Boolean(user.twoFactorEnabled)} onChanged={refetch} />
 
         <PwaCard />
         </div>

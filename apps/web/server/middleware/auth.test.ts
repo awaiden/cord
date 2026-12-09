@@ -35,6 +35,7 @@ function createTestApp(userRole?: UserRole, allowedRoles: UserRole[] = ["admin"]
           bio: null,
           status: "online",
           customStatus: null,
+          twoFactorEnabled: false,
           createdAt: new Date("2026-01-01T00:00:00.000Z"),
           updatedAt: new Date("2026-01-01T00:00:00.000Z"),
         });
@@ -111,6 +112,7 @@ describe("optionalAuth middleware", () => {
       bio: null,
       status: "online" as const,
       customStatus: null,
+      twoFactorEnabled: false,
       createdAt: new Date("2026-01-01T00:00:00.000Z"),
       updatedAt: new Date("2026-01-01T00:00:00.000Z"),
     };

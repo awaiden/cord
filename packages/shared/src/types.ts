@@ -48,7 +48,7 @@ export interface ChannelDto {
   id: string;
   guildId: string | null;
   parentId: string | null;
-  type: "category" | "text" | "announcement" | "dm" | "group_dm";
+  type: "category" | "text" | "announcement" | "voice" | "dm" | "group_dm";
   name: string;
   topic: string | null;
   position: number;
@@ -194,4 +194,55 @@ export interface DmChannelDto {
   lastMessageId: string | null;
   unread: boolean;
   recipients: Array<UserSummaryDto & { liveStatus: UserStatus }>;
+}
+
+export interface VoiceStateDto {
+  userId: string;
+  guildId: string;
+  channelId: string;
+  selfMute: boolean;
+  selfDeaf: boolean;
+  joinedAt: string;
+  user: UserSummaryDto;
+}
+
+export type VoiceSignalData =
+  | { type: "offer" | "answer"; sdp: string }
+  | {
+      type: "ice-candidate";
+      candidate: {
+        candidate: string;
+        sdpMid?: string | null;
+        sdpMLineIndex?: number | null;
+        usernameFragment?: string | null;
+      };
+    };
+
+export interface VoiceTrackDto {
+  id: string;
+  title: string;
+  url: string;
+  source: "direct" | "youtube" | "station";
+  durationSec: number | null;
+  author?: string | null;
+  thumbnailUrl?: string | null;
+  requestedBy: {
+    id: string;
+    name: string;
+    username: string | null;
+  };
+}
+
+export interface VoiceMediaStateDto {
+  guildId: string;
+  channelId: string;
+  botUserId: string;
+  status: "playing" | "paused" | "stopped";
+  track: VoiceTrackDto | null;
+  queue: VoiceTrackDto[];
+  startedAtMs: number | null;
+  positionSec: number;
+  volume: number;
+  loopMode: "off" | "track" | "queue";
+  updatedAt: string;
 }

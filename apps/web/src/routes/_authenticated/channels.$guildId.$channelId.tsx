@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ChatArea } from "@/components/chat/chat-area";
 import { useGuildView } from "@/components/discord/guild-view-context";
+import { VoiceStage } from "@/components/discord/voice-stage";
 
 export const Route = createFileRoute("/_authenticated/channels/$guildId/$channelId")({
   component: GuildChannelPage,
@@ -17,6 +18,19 @@ function GuildChannelPage() {
       <div className="flex flex-1 items-center justify-center p-8 text-sm text-muted-foreground">
         Channel not found or you do not have VIEW_CHANNEL permission.
       </div>
+    );
+  }
+
+  if (channel.type === "voice") {
+    return (
+      <VoiceStage
+        channel={channel}
+        guild={guild}
+        commands={commands}
+        memberListOpen={memberListOpen}
+        onToggleMemberList={toggleMemberList}
+        onOpenEvents={openEvents}
+      />
     );
   }
 

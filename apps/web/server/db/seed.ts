@@ -4,6 +4,7 @@ import { generateId } from "@cord/shared/id";
 import {
   ALL_PERMISSIONS,
   DEFAULT_EVERYONE_PERMISSIONS,
+  parsePermissions,
   PermissionFlags,
   serializePermissions,
 } from "@cord/shared/permissions";
@@ -11,7 +12,6 @@ import { auth } from "../auth";
 import { hashToken } from "../common/crypto";
 import {
   botApplications,
-  botCommands,
   channelPermissionOverwrites,
   channels,
   db,
@@ -30,6 +30,10 @@ import {
 } from "./index";
 
 export const DEV_CORDBOT_TOKEN = "cord_dev_bot_token_for_local_testing";
+export const DEV_MODBOT_TOKEN = "cord_dev_modbot_token_for_local_testing";
+export const DEV_EVENTBOT_TOKEN = "cord_dev_eventbot_token_for_local_testing";
+export const DEV_FUNBOT_TOKEN = "cord_dev_funbot_token_for_local_testing";
+export const DEV_MUSICBOT_TOKEN = "cord_dev_musicbot_token_for_local_testing";
 
 async function ensureHumanUser(params: {
   email: string;
@@ -85,13 +89,37 @@ async function ensureHumanUser(params: {
   return updated!;
 }
 
-async function ensureCordBot(ownerId: string) {
-  const [existingBot] = await db
+interface SeedBotSpec {
+  name: string;
+  username: string;
+  email: string;
+  image: string;
+  bio: string;
+  customStatus: string;
+  description: string;
+  token: string;
+  intents: number;
+}
+
+async function ensureSeedBot(ownerId: string, spec: SeedBotSpec) {
+  const tokenHash = hashToken(spec.token);
+  const [existingByToken] = await db
     .select()
     .from(botApplications)
     .innerJoin(userTable, eq(botApplications.botUserId, userTable.id))
-    .where(eq(userTable.username, "cordbot"))
+    .where(eq(botApplications.tokenHash, tokenHash))
     .limit(1);
+
+  const [existingByUsername] = !existingByToken
+    ? await db
+        .select()
+        .from(botApplications)
+        .innerJoin(userTable, eq(botApplications.botUserId, userTable.id))
+        .where(eq(userTable.username, spec.username))
+        .limit(1)
+    : [undefined];
+
+  const existingBot = existingByToken ?? existingByUsername;
 
   let botAppId: string;
   let botUserId: string;
@@ -100,11 +128,24 @@ async function ensureCordBot(ownerId: string) {
     botAppId = existingBot.bot_applications.id;
     botUserId = existingBot.user.id;
     await db
+      .update(userTable)
+      .set({
+        name: spec.name,
+        username: spec.username,
+        image: spec.image,
+        bio: spec.bio,
+        customStatus: spec.customStatus,
+      })
+      .where(eq(userTable.id, botUserId));
+
+    await db
       .update(botApplications)
       .set({
-        tokenHash: hashToken(DEV_CORDBOT_TOKEN),
-        tokenPrefix: DEV_CORDBOT_TOKEN.slice(0, 12),
-        intents: GatewayIntents.ALL,
+        name: spec.name,
+        description: spec.description,
+        tokenHash,
+        tokenPrefix: spec.token.slice(0, 12),
+        intents: spec.intents,
         publicBot: true,
       })
       .where(eq(botApplications.id, botAppId));
@@ -114,77 +155,93 @@ async function ensureCordBot(ownerId: string) {
 
     await db.insert(userTable).values({
       id: botUserId,
-      name: "CordBot",
-      username: "cordbot",
-      email: "cordbot@bot.cord.local",
+      name: spec.name,
+      username: spec.username,
+      email: spec.email,
+      image: spec.image,
       emailVerified: true,
       role: "user",
       isBot: true,
-      bio: "Official built-in Cord assistant bot with slash commands & welcome events.",
+      bio: spec.bio,
       status: "online",
-      customStatus: "Type /ping or /help",
+      customStatus: spec.customStatus,
     });
 
     await db.insert(botApplications).values({
       id: botAppId,
-      name: "CordBot",
-      description: "Built-in utility & community bot (/ping, /roll, /poll, /serverinfo).",
+      name: spec.name,
+      description: spec.description,
       ownerId,
       botUserId,
-      tokenHash: hashToken(DEV_CORDBOT_TOKEN),
-      tokenPrefix: DEV_CORDBOT_TOKEN.slice(0, 12),
-      intents: GatewayIntents.ALL,
+      tokenHash,
+      tokenPrefix: spec.token.slice(0, 12),
+      intents: spec.intents,
       publicBot: true,
     });
   }
 
-  const desiredCommands = [
-    {
-      name: "ping",
-      description: "Check CordBot gateway status and latency",
-      optionsSchema: [],
-    },
-    {
-      name: "roll",
-      description: "Roll a random dice number (default 6 sides)",
-      optionsSchema: [
-        { name: "sides", description: "Number of sides (2-1000)", required: false },
-      ],
-    },
-    {
-      name: "poll",
-      description: "Create an instant reaction poll",
-      optionsSchema: [
-        { name: "question", description: "Poll question", required: true },
-        { name: "options", description: "Comma-separated options (up to 5)", required: false },
-      ],
-    },
-    {
-      name: "serverinfo",
-      description: "Show summary statistics for this server",
-      optionsSchema: [],
-    },
-  ];
+  return { botAppId, botUserId };
+}
 
-  const existingCmds = await db
+async function ensureBotInGuild(
+  guildId: string,
+  bot: { botAppId: string; botUserId: string },
+  roleName: string,
+  roleColor: string,
+  position: number,
+) {
+  const [existingMember] = await db
     .select()
-    .from(botCommands)
-    .where(eq(botCommands.botApplicationId, botAppId));
+    .from(guildMembers)
+    .where(and(eq(guildMembers.guildId, guildId), eq(guildMembers.userId, bot.botUserId)))
+    .limit(1);
 
-  for (const cmd of desiredCommands) {
-    if (!existingCmds.some((c) => c.name === cmd.name && c.guildId === null)) {
-      await db.insert(botCommands).values({
-        id: generateId(),
-        botApplicationId: botAppId,
-        guildId: null,
-        name: cmd.name,
-        description: cmd.description,
-        optionsSchema: cmd.optionsSchema,
-      });
-    }
+  if (!existingMember) {
+    await db.insert(guildMembers).values({ guildId, userId: bot.botUserId });
   }
 
-  return { botAppId, botUserId };
+  const [existingRole] = await db
+    .select()
+    .from(roles)
+    .where(and(eq(roles.guildId, guildId), eq(roles.managedBotId, bot.botAppId)))
+    .limit(1);
+
+  const roleId = existingRole?.id ?? generateId();
+  if (!existingRole) {
+    await db.insert(roles).values({
+      id: roleId,
+      guildId,
+      name: roleName,
+      color: roleColor,
+      position,
+      permissions: serializePermissions(ALL_PERMISSIONS),
+      hoist: true,
+      mentionable: true,
+      isEveryone: false,
+      managedBotId: bot.botAppId,
+    });
+  } else if (existingRole.name !== roleName || existingRole.color !== roleColor) {
+    await db
+      .update(roles)
+      .set({ name: roleName, color: roleColor })
+      .where(eq(roles.id, existingRole.id));
+  }
+
+  const [existingMemberRole] = await db
+    .select()
+    .from(memberRoles)
+    .where(
+      and(
+        eq(memberRoles.guildId, guildId),
+        eq(memberRoles.userId, bot.botUserId),
+        eq(memberRoles.roleId, roleId),
+      ),
+    )
+    .limit(1);
+
+  if (!existingMemberRole) {
+    await db.insert(memberRoles).values({ guildId, userId: bot.botUserId, roleId });
+  }
 }
 
 async function seed() {
@@ -220,7 +277,72 @@ async function seed() {
     customStatus: "Testing invites",
   });
 
-  const cordBot = await ensureCordBot(alice.id);
+  const cordBot = await ensureSeedBot(alice.id, {
+    name: "Milo",
+    username: "milo",
+    email: "cordbot@bot.cord.local",
+    image: "/avatars/milo.jpg",
+    bio: "Official built-in Cord assistant bot with slash commands & welcome events.",
+    customStatus: "Type /ping or /help",
+    description: "Built-in utility & community bot (/ping, /roll, /poll, /serverinfo).",
+    token: DEV_CORDBOT_TOKEN,
+    intents: GatewayIntents.ALL,
+  });
+
+  const modBot = await ensureSeedBot(alice.id, {
+    name: "Aegis",
+    username: "aegis",
+    email: "modbot@bot.cord.local",
+    image: "/avatars/aegis.jpg",
+    bio: "Server moderation & automod bot (/purge, /kick, /ban, /pin, /modinfo).",
+    customStatus: "Guarding the server · /modhelp",
+    description: "Moderation & safety bot with automod filtering.",
+    token: DEV_MODBOT_TOKEN,
+    intents:
+      GatewayIntents.GUILDS |
+      GatewayIntents.GUILD_MEMBERS |
+      GatewayIntents.GUILD_MESSAGES |
+      GatewayIntents.GUILD_MESSAGE_REACTIONS,
+  });
+
+  const eventBot = await ensureSeedBot(alice.id, {
+    name: "Chrono",
+    username: "chrono",
+    email: "eventbot@bot.cord.local",
+    image: "/avatars/chrono.jpg",
+    bio: "Community events, countdowns, and reminders bot (/events, /schedule, /countdown, /remind).",
+    customStatus: "Tracking events · /events",
+    description: "Scheduled events & reminders bot.",
+    token: DEV_EVENTBOT_TOKEN,
+    intents:
+      GatewayIntents.GUILDS | GatewayIntents.GUILD_MESSAGES | GatewayIntents.GUILD_SCHEDULED_EVENTS,
+  });
+
+  const funBot = await ensureSeedBot(alice.id, {
+    name: "Jinx",
+    username: "jinx",
+    email: "funbot@bot.cord.local",
+    image: "/avatars/jinx.jpg",
+    bio: "Games, trivia, and social commands bot (/8ball, /coinflip, /choose, /trivia).",
+    customStatus: "Play /trivia or /8ball",
+    description: "Games, trivia & social bot.",
+    token: DEV_FUNBOT_TOKEN,
+    intents:
+      GatewayIntents.GUILDS | GatewayIntents.GUILD_MESSAGES | GatewayIntents.GUILD_MESSAGE_REACTIONS,
+  });
+
+  const musicBot = await ensureSeedBot(alice.id, {
+    name: "Lyra",
+    username: "lyra",
+    email: "musicbot@bot.cord.local",
+    image: "/avatars/lyra.jpg",
+    bio: "Voice channel music & radio bot (/play, /pause, /skip, /queue, /stations).",
+    customStatus: "Listening · /play lofi",
+    description: "Discord-style music & radio bot for voice channels.",
+    token: DEV_MUSICBOT_TOKEN,
+    intents:
+      GatewayIntents.GUILDS | GatewayIntents.GUILD_MESSAGES | GatewayIntents.GUILD_VOICE_STATES,
+  });
 
   // Check if Cord HQ guild already exists
   const [existingGuild] = await db
@@ -229,8 +351,9 @@ async function seed() {
     .where(and(eq(guilds.name, "Cord HQ"), eq(guilds.ownerId, alice.id)))
     .limit(1);
 
+  const cordHqGuildId = existingGuild?.id ?? generateId();
   if (!existingGuild) {
-    const guildId = generateId();
+    const guildId = cordHqGuildId;
     const everyoneRoleId = generateId();
     const vipRoleId = generateId();
     const modRoleId = generateId();
@@ -517,6 +640,66 @@ async function seed() {
     ]);
   }
 
+  await ensureBotInGuild(cordHqGuildId, cordBot, "Milo", "#5865f2", 15);
+  await ensureBotInGuild(cordHqGuildId, modBot, "Aegis", "#ef4444", 16);
+  await ensureBotInGuild(cordHqGuildId, eventBot, "Chrono", "#10b981", 17);
+  await ensureBotInGuild(cordHqGuildId, funBot, "Jinx", "#f59e0b", 18);
+  await ensureBotInGuild(cordHqGuildId, musicBot, "Lyra", "#ec4899", 19);
+
+  // Ensure Cord HQ @everyone role has CONNECT | SPEAK permissions
+  const [everyoneRole] = await db
+    .select()
+    .from(roles)
+    .where(and(eq(roles.guildId, cordHqGuildId), eq(roles.isEveryone, true)))
+    .limit(1);
+  if (everyoneRole) {
+    const currentPerms = parsePermissions(everyoneRole.permissions);
+    const updatedPerms = currentPerms | PermissionFlags.CONNECT | PermissionFlags.SPEAK;
+    if (updatedPerms !== currentPerms) {
+      await db
+        .update(roles)
+        .set({ permissions: serializePermissions(updatedPerms) })
+        .where(eq(roles.id, everyoneRole.id));
+    }
+  }
+
+  // Ensure Cord HQ has a Voice Channels category with Lounge & Dev Sync voice channels
+  const existingVoiceChannels = await db
+    .select()
+    .from(channels)
+    .where(and(eq(channels.guildId, cordHqGuildId), eq(channels.type, "voice")));
+  if (existingVoiceChannels.length === 0) {
+    const voiceCatId = generateId();
+    await db.insert(channels).values([
+      {
+        id: voiceCatId,
+        guildId: cordHqGuildId,
+        parentId: null,
+        type: "category",
+        name: "Voice Channels",
+        position: 30,
+      },
+      {
+        id: generateId(),
+        guildId: cordHqGuildId,
+        parentId: voiceCatId,
+        type: "voice",
+        name: "Lounge",
+        topic: "Chill hangout & MusicBot",
+        position: 31,
+      },
+      {
+        id: generateId(),
+        guildId: cordHqGuildId,
+        parentId: voiceCatId,
+        type: "voice",
+        name: "Dev Sync",
+        topic: "Pair programming & standups",
+        position: 32,
+      },
+    ]);
+  }
+
   // Friendships: alice <-> bob (accepted), charlie -> alice (pending)
   const [abFriend] = await db
     .select()
@@ -597,7 +780,11 @@ async function seed() {
   console.log("    - alice@cord.local (@alice, admin, owner of Cord HQ)");
   console.log("    - bob@cord.local   (@bob, member of Cord HQ, VIP role)");
   console.log("    - charlie@cord.local (@charlie, not yet in Cord HQ — test invite /invite/cordhq)");
-  console.log(`  CordBot Token: ${DEV_CORDBOT_TOKEN}`);
+  console.log(`  CordBot Token:  ${DEV_CORDBOT_TOKEN}`);
+  console.log(`  ModBot Token:   ${DEV_MODBOT_TOKEN}`);
+  console.log(`  EventBot Token: ${DEV_EVENTBOT_TOKEN}`);
+  console.log(`  FunBot Token:   ${DEV_FUNBOT_TOKEN}`);
+  console.log(`  MusicBot Token: ${DEV_MUSICBOT_TOKEN}`);
 }
 
 seed()

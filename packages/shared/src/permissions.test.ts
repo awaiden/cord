@@ -148,4 +148,29 @@ describe("permissions bitmask engine", () => {
     expect(canModerateTargetMember(999, 0, true, true)).toBe(false);
     expect(canModerateTargetMember(0, 999, true, false)).toBe(true);
   });
+
+  it("includes CONNECT and SPEAK in DEFAULT_EVERYONE_PERMISSIONS and supports voice overwrites", () => {
+    expect(hasPermission(DEFAULT_EVERYONE_PERMISSIONS, PermissionFlags.CONNECT)).toBe(true);
+    expect(hasPermission(DEFAULT_EVERYONE_PERMISSIONS, PermissionFlags.SPEAK)).toBe(true);
+    expect(hasPermission(DEFAULT_EVERYONE_PERMISSIONS, PermissionFlags.MUTE_MEMBERS)).toBe(false);
+
+    const everyoneId = "role-everyone";
+    const perms = computeChannelPermissions({
+      isOwner: false,
+      everyoneRoleId: everyoneId,
+      memberRoleIds: [everyoneId],
+      memberId: "user-1",
+      basePermissions: DEFAULT_EVERYONE_PERMISSIONS,
+      overwrites: [
+        {
+          targetType: "role",
+          targetId: everyoneId,
+          allow: "0",
+          deny: serializePermissions(PermissionFlags.SPEAK),
+        },
+      ],
+    });
+    expect(hasPermission(perms, PermissionFlags.CONNECT)).toBe(true);
+    expect(hasPermission(perms, PermissionFlags.SPEAK)).toBe(false);
+  });
 });

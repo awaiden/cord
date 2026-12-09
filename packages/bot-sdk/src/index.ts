@@ -42,6 +42,10 @@ export type {
   ReactionDto,
   RoleDto,
   UserSummaryDto,
+  VoiceMediaStateDto,
+  VoiceSignalData,
+  VoiceStateDto,
+  VoiceTrackDto,
 } from "@cord/shared/types";
 
 export {
@@ -76,5 +80,16 @@ export {
   type CordRestClientOptions,
   type CreateChannelInput,
   type CreateGuildEventInput,
+  type CreateInviteInput,
+  type CreateRoleInput,
+  type GuildBanDto,
+  type GuildInviteDto,
+  type InvitePreviewDto,
   type SendMessageInput,
+  type UpdateChannelInput,
+  type UpdateGuildEventInput,
+  type UpdateGuildInput,
+  type UpdateProfileInput,
+  type UpdateRoleInput,
+  type UpsertChannelOverwriteInput,
 } from "./rest";

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { apiFetch, type DmChannelDto, type FriendListDto } from "@/lib/api";
@@ -149,6 +150,7 @@ export function DmSidebar() {
                 ) : (
                   <UserAvatar
                     name={displayName}
+                    image={primary?.image}
                     status={status}
                     showStatus
                     isBot={primary?.isBot}
@@ -219,14 +221,13 @@ export function DmSidebar() {
                           key={f.user.id}
                           className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-sm hover:bg-muted"
                         >
-                          <input
-                            type="checkbox"
+                          <Checkbox
                             checked={checked}
-                            onChange={() =>
+                            onCheckedChange={(nextChecked) =>
                               setSelectedFriends((prev) =>
-                                checked
-                                  ? prev.filter((id) => id !== f.user.id)
-                                  : [...prev, f.user.id],
+                                nextChecked
+                                  ? [...prev, f.user.id]
+                                  : prev.filter((id) => id !== f.user.id),
                               )
                             }
                           />

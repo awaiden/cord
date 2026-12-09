@@ -7,10 +7,8 @@ import {
   requireHumanAuth,
 } from "../../middleware/auth";
 import {
-  botCommandParamSchema,
   botIdParamSchema,
   channelIdParamSchema,
-  createBotCommandSchema,
   createBotSchema,
   guildIdParamSchema,
   installBotSchema,
@@ -74,24 +72,6 @@ export const botRoutes = new Hono<{ Variables: AuthVariables }>()
     const user = c.get("user");
     const { botId } = c.req.valid("param");
     await botsService.remove(botId, user.id);
-    return c.json({ ok: true });
-  })
-  .post(
-    "/:botId/commands",
-    zValidator("param", botIdParamSchema),
-    zValidator("json", createBotCommandSchema),
-    async (c) => {
-      const user = c.get("user");
-      const { botId } = c.req.valid("param");
-      const input = c.req.valid("json");
-      const command = await botsService.createCommand(botId, user.id, input);
-      return c.json({ command }, 201);
-    },
-  )
-  .delete("/:botId/commands/:commandId", zValidator("param", botCommandParamSchema), async (c) => {
-    const user = c.get("user");
-    const { botId, commandId } = c.req.valid("param");
-    await botsService.deleteCommand(botId, commandId, user.id);
     return c.json({ ok: true });
   })
   .post(

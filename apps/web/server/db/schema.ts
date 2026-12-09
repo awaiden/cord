@@ -107,7 +107,7 @@ export const channels = pgTable(
       onDelete: "set null",
     }),
     type: text("type")
-      .$type<"category" | "text" | "announcement" | "dm" | "group_dm">()
+      .$type<"category" | "text" | "announcement" | "voice" | "dm" | "group_dm">()
       .notNull(),
     name: text("name").notNull(),
     topic: text("topic"),

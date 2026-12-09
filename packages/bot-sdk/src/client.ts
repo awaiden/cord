@@ -154,6 +154,30 @@ export class CordBotClient {
     return this;
   }
 
+  removeCommand(name: string): boolean {
+    return this.commands.delete(name.trim().toLowerCase());
+  }
+
+  async registerCommand(
+    definitionOrBuilder: SlashCommandDefinition | SlashCommandBuilder,
+    handler: SlashCommandHandler,
+    guildId?: string | null,
+  ) {
+    this.command(definitionOrBuilder, handler);
+    if (this.gateway.getState() === "ready") {
+      return this.syncCommands(guildId ?? this.syncGuildId);
+    }
+    return undefined;
+  }
+
+  async unregisterCommand(name: string, guildId?: string | null) {
+    this.removeCommand(name);
+    if (this.gateway.getState() === "ready") {
+      return this.syncCommands(guildId ?? this.syncGuildId);
+    }
+    return undefined;
+  }
+
   on<K extends GatewayEventName>(
     event: K,
     listener: (payload: GatewayEventMap[K]) => void | Promise<void>,
@@ -192,5 +216,22 @@ export class CordBotClient {
 
   updatePresence(status: UserStatus, customStatus?: string | null): boolean {
     return this.gateway.updatePresence(status, customStatus);
+  }
+
+  updateVoiceState(payload: {
+    guildId: string | null;
+    channelId: string | null;
+    selfMute?: boolean;
+    selfDeaf?: boolean;
+  }): boolean {
+    return this.gateway.updateVoiceState(payload);
+  }
+
+  updateVoiceMediaState(payload: {
+    guildId: string;
+    channelId: string;
+    state: unknown;
+  }): boolean {
+    return this.gateway.updateVoiceMediaState(payload);
   }
 }

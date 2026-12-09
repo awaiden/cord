@@ -24,6 +24,7 @@ export const gatewayHub = createGatewayHub({
           id: userTable.id,
           username: userTable.username,
           name: userTable.name,
+          image: userTable.image,
           isBot: userTable.isBot,
           status: userTable.status,
           customStatus: userTable.customStatus,
@@ -49,6 +50,7 @@ export const gatewayHub = createGatewayHub({
         id: userTable.id,
         username: userTable.username,
         name: userTable.name,
+        image: userTable.image,
         isBot: userTable.isBot,
         status: userTable.status,
         customStatus: userTable.customStatus,
@@ -187,5 +189,21 @@ export const gatewayHub = createGatewayHub({
       patch.customStatus = customStatus;
     }
     await db.update(userTable).set(patch).where(eq(userTable.id, userId));
+  },
+
+  async canJoinVoiceChannel(channelId, userId) {
+    try {
+      const access = await permissionsService.getChannelPermissions(channelId, userId);
+      if (access.channel.type !== "voice" || !access.channel.guildId) {
+        return { allowed: false, canSpeak: false, guildId: null };
+      }
+      const allowed =
+        hasPermission(access.permissions, PermissionFlags.VIEW_CHANNEL) &&
+        hasPermission(access.permissions, PermissionFlags.CONNECT);
+      const canSpeak = hasPermission(access.permissions, PermissionFlags.SPEAK);
+      return { allowed, canSpeak, guildId: access.channel.guildId };
+    } catch {
+      return { allowed: false, canSpeak: false, guildId: null };
+    }
   },
 });

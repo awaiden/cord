@@ -1,4 +1,15 @@
-import type { ChannelDto, GuildDto, GuildEventDto, MessageDto, RoleDto, UserSummaryDto } from "./types";
+import type {
+  BotCommandDto,
+  ChannelDto,
+  GuildDto,
+  GuildEventDto,
+  MessageDto,
+  RoleDto,
+  UserSummaryDto,
+  VoiceMediaStateDto,
+  VoiceSignalData,
+  VoiceStateDto,
+} from "./types";
 
 export const GatewayOpcode = {
   DISPATCH: 0,
@@ -6,6 +17,9 @@ export const GatewayOpcode = {
   IDENTIFY: 2,
   PRESENCE_UPDATE: 3,
   TYPING_START: 4,
+  VOICE_STATE_UPDATE: 5,
+  VOICE_SIGNAL: 6,
+  VOICE_MEDIA_STATE: 7,
   HELLO: 10,
   HEARTBEAT_ACK: 11,
 } as const;
@@ -20,7 +34,8 @@ export const GatewayIntents = {
   GUILD_SCHEDULED_EVENTS: 1 << 4,
   DIRECT_MESSAGES: 1 << 5,
   PRESENCES: 1 << 6,
-  ALL: (1 << 7) - 1,
+  GUILD_VOICE_STATES: 1 << 7,
+  ALL: (1 << 8) - 1,
 } as const;
 
 export interface IntentCatalogItem {
@@ -73,6 +88,12 @@ export const INTENT_CATALOG: IntentCatalogItem[] = [
     label: "Member Presences",
     description: "Receive live online/idle/dnd/offline presence updates.",
   },
+  {
+    key: "GUILD_VOICE_STATES",
+    bit: GatewayIntents.GUILD_VOICE_STATES,
+    label: "Voice States",
+    description: "Receive voice channel join, leave, mute/deafen, and music state updates.",
+  },
 ];
 
 export type UserStatus = "online" | "idle" | "dnd" | "offline";
@@ -105,7 +126,11 @@ export type GatewayEventName =
   | "GUILD_EVENT_CREATE"
   | "GUILD_EVENT_UPDATE"
   | "GUILD_EVENT_DELETE"
-  | "GUILD_EVENT_RSVP_UPDATE";
+  | "GUILD_EVENT_RSVP_UPDATE"
+  | "BOT_COMMANDS_UPDATE"
+  | "VOICE_STATE_UPDATE"
+  | "VOICE_SIGNAL"
+  | "VOICE_MEDIA_STATE";
 
 export interface ReadyDispatchData {
   user: {
@@ -119,6 +144,8 @@ export interface ReadyDispatchData {
   guildIds: string[];
   dmChannelIds: string[];
   presences?: Record<string, UserStatus>;
+  voiceStates?: Record<string, VoiceStateDto[]>;
+  voiceMediaStates?: Record<string, VoiceMediaStateDto>;
 }
 
 export interface SlashCommandInteraction {
@@ -207,6 +234,26 @@ export interface GatewayEventMap {
   GUILD_EVENT_UPDATE: { guildId: string; event: GuildEventDto };
   GUILD_EVENT_DELETE: { guildId: string; eventId: string };
   GUILD_EVENT_RSVP_UPDATE: { guildId: string; eventId: string; userId: string; status: string };
+  BOT_COMMANDS_UPDATE: { botId: string; guildId: string | null; commands: BotCommandDto[] };
+  VOICE_STATE_UPDATE: {
+    guildId: string;
+    channelId: string | null;
+    userId: string;
+    selfMute: boolean;
+    selfDeaf: boolean;
+    joinedAt?: string;
+    user?: UserSummaryDto;
+  };
+  VOICE_SIGNAL: {
+    channelId: string;
+    fromUserId: string;
+    signal: VoiceSignalData;
+  };
+  VOICE_MEDIA_STATE: {
+    guildId: string;
+    channelId: string;
+    state: VoiceMediaStateDto | null;
+  };
 }
 
 export interface HelloPayload {
@@ -248,6 +295,34 @@ export interface TypingStartPayload {
   };
 }
 
+export interface VoiceStateUpdatePayload {
+  op: typeof GatewayOpcode.VOICE_STATE_UPDATE;
+  d: {
+    guildId: string | null;
+    channelId: string | null;
+    selfMute?: boolean;
+    selfDeaf?: boolean;
+  };
+}
+
+export interface VoiceSignalPayload {
+  op: typeof GatewayOpcode.VOICE_SIGNAL;
+  d: {
+    targetUserId: string;
+    channelId: string;
+    signal: VoiceSignalData;
+  };
+}
+
+export interface VoiceMediaStatePayload {
+  op: typeof GatewayOpcode.VOICE_MEDIA_STATE;
+  d: {
+    guildId: string;
+    channelId: string;
+    state: VoiceMediaStateDto | null;
+  };
+}
+
 export interface DispatchPayload<T = unknown> {
   op: typeof GatewayOpcode.DISPATCH;
   t: GatewayEventName;
@@ -259,6 +334,9 @@ export type GatewayIncomingMessage =
   | HeartbeatPayload
   | IdentifyPayload
   | PresenceUpdatePayload
-  | TypingStartPayload;
+  | TypingStartPayload
+  | VoiceStateUpdatePayload
+  | VoiceSignalPayload
+  | VoiceMediaStatePayload;
 
 export type GatewayOutgoingMessage = HelloPayload | HeartbeatAckPayload | DispatchPayload;

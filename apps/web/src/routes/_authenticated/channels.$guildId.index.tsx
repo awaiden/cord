@@ -14,7 +14,9 @@ function GuildIndexPage() {
   const { openNav } = useMobileNav();
   const navigate = useNavigate();
 
-  const firstChannel = channels.find((c) => c.type !== "category");
+  const firstChannel =
+    channels.find((c) => c.type === "text" || c.type === "announcement") ??
+    channels.find((c) => c.type !== "category");
 
   useEffect(() => {
     if (firstChannel) {

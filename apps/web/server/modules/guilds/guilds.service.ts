@@ -48,6 +48,8 @@ export const guildsService = {
     const categoryId = generateId();
     const generalChannelId = generateId();
     const announcementsChannelId = generateId();
+    const voiceCategoryId = generateId();
+    const voiceGeneralChannelId = generateId();
 
     const created = await db.transaction(async (tx) => {
       const [guild] = await tx
@@ -105,6 +107,23 @@ export const guildsService = {
           topic: "Server announcements and updates",
           position: 2,
         },
+        {
+          id: voiceCategoryId,
+          guildId,
+          parentId: null,
+          type: "category",
+          name: "Voice Channels",
+          position: 10,
+        },
+        {
+          id: voiceGeneralChannelId,
+          guildId,
+          parentId: voiceCategoryId,
+          type: "voice",
+          name: "General",
+          topic: "Hangout and voice chat",
+          position: 11,
+        },
       ]);
 
       return guild;
@@ -143,12 +162,15 @@ export const guildsService = {
 
     if (input.systemChannelId) {
       const [ch] = await db
-        .select({ id: channels.id, guildId: channels.guildId })
+        .select({ id: channels.id, guildId: channels.guildId, type: channels.type })
         .from(channels)
         .where(eq(channels.id, input.systemChannelId))
         .limit(1);
       if (!ch || ch.guildId !== guildId) {
         throw new BadRequestError("System channel must belong to this server");
+      }
+      if (ch.type === "category" || ch.type === "voice") {
+        throw new BadRequestError("System channel must be a text or announcement channel");
       }
     }
 
@@ -206,6 +228,8 @@ export const guildsService = {
         .delete(guildMembers)
         .where(and(eq(guildMembers.guildId, guildId), eq(guildMembers.userId, userId)));
     });
+
+    await gatewayHub.evictUserFromGuildVoice(guildId, userId);
 
     await gatewayHub.dispatchToGuild(
       guildId,
@@ -366,6 +390,8 @@ export const guildsService = {
         .where(and(eq(guildMembers.guildId, guildId), eq(guildMembers.userId, targetUserId)));
     });
 
+    await gatewayHub.evictUserFromGuildVoice(guildId, targetUserId);
+
     await gatewayHub.dispatchToGuild(
       guildId,
       "GUILD_MEMBER_REMOVE",
@@ -448,6 +474,8 @@ export const guildsService = {
         })
         .returning();
     });
+
+    await gatewayHub.evictUserFromGuildVoice(guildId, targetUserId);
 
     await gatewayHub.dispatchToGuild(
       guildId,

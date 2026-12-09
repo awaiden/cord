@@ -17,8 +17,11 @@ import {
 import { gatewayHub } from "../../gateway/runtime";
 import { permissionsService } from "../permissions/permissions.service";
 
-function normalizeChannelName(name: string, type: "category" | "text" | "announcement"): string {
-  if (type === "category") return name.trim();
+function normalizeChannelName(
+  name: string,
+  type: "category" | "text" | "announcement" | "voice",
+): string {
+  if (type === "category" || type === "voice") return name.trim();
   const slug = name
     .trim()
     .toLowerCase()
@@ -97,7 +100,7 @@ export const channelsService = {
     userId: string,
     input: {
       name: string;
-      type: "category" | "text" | "announcement";
+      type: "category" | "text" | "announcement" | "voice";
       parentId?: string | null;
       topic?: string | null;
     },
@@ -165,9 +168,12 @@ export const channelsService = {
       throw new ForbiddenError("Cannot edit DM channel metadata here");
     }
 
-    const chType = access.channel.type === "category" || access.channel.type === "announcement"
-      ? access.channel.type
-      : "text";
+    const chType =
+      access.channel.type === "category" ||
+      access.channel.type === "announcement" ||
+      access.channel.type === "voice"
+        ? access.channel.type
+        : "text";
 
     const updatePayload: Partial<typeof channels.$inferInsert> = {};
     if (input.name !== undefined) {
@@ -212,6 +218,8 @@ export const channelsService = {
     if (!deleted) {
       throw new NotFoundError("Channel not found");
     }
+
+    await gatewayHub.evictVoiceChannel(channelId);
 
     await gatewayHub.dispatchToGuild(
       access.channel.guildId,

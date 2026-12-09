@@ -18,6 +18,7 @@ export function BotBadge() {
 
 export function UserAvatar({
   name,
+  image,
   status,
   showStatus = false,
   isBot = false,
@@ -25,6 +26,7 @@ export function UserAvatar({
   className,
 }: {
   name: string;
+  image?: string | null;
   status?: UserStatus;
   showStatus?: boolean;
   isBot?: boolean;
@@ -48,17 +50,29 @@ export function UserAvatar({
 
   return (
     <div className={cn("relative inline-flex shrink-0 items-center justify-center", className)}>
-      <div
-        className={cn(
-          "flex items-center justify-center rounded-full font-semibold select-none",
-          isBot
-            ? "bg-primary/20 text-primary ring-1 ring-primary/40"
-            : "bg-secondary text-secondary-foreground",
-          sizeClass,
-        )}
-      >
-        {initials}
-      </div>
+      {image ? (
+        <img
+          src={image}
+          alt={name}
+          className={cn(
+            "rounded-full object-cover select-none",
+            isBot && "ring-1 ring-primary/40",
+            sizeClass,
+          )}
+        />
+      ) : (
+        <div
+          className={cn(
+            "flex items-center justify-center rounded-full font-semibold select-none",
+            isBot
+              ? "bg-primary/20 text-primary ring-1 ring-primary/40"
+              : "bg-secondary text-secondary-foreground",
+            sizeClass,
+          )}
+        >
+          {initials}
+        </div>
+      )}
       {showStatus && status && (
         <span
           className={cn(

@@ -6,6 +6,7 @@ import { signOut, useSession } from "@/lib/auth-client";
 import { useGateway } from "@/lib/gateway-client";
 import { useMobileNav } from "./mobile-nav-context";
 import { UserAvatar } from "./user-avatar";
+import { VoiceConnectionBar } from "./voice-connection-bar";
 
 const STATUS_OPTIONS: Array<{ value: UserStatus; label: string; dot: string }> = [
   { value: "online", label: "Online", dot: "bg-emerald-500" },
@@ -25,13 +26,15 @@ export function UserBar() {
   const currentStatus = getStatus(user.id, user.status ?? "online");
 
   return (
-    <div className="relative flex items-center justify-between border-t border-sidebar-border bg-rail/70 px-2.5 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+    <>
+      <VoiceConnectionBar />
+      <div className="relative flex items-center justify-between border-t border-sidebar-border bg-rail/70 px-2.5 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
       <button
         type="button"
         onClick={() => setMenuOpen((v) => !v)}
         className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1 py-1 text-left transition hover:bg-sidebar-accent"
       >
-        <UserAvatar name={user.name} status={currentStatus} showStatus size="sm" />
+        <UserAvatar name={user.name} image={user.image} status={currentStatus} showStatus size="sm" />
         <div className="min-w-0 flex-1">
           <div className="truncate text-xs font-semibold text-foreground">{user.name}</div>
           <div className="truncate text-[11px] text-muted-foreground">
@@ -86,6 +89,7 @@ export function UserBar() {
           ))}
         </div>
       )}
-    </div>
+      </div>
+    </>
   );
 }

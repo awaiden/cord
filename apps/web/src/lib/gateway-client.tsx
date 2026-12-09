@@ -6,6 +6,7 @@ import {
   GatewayOpcode,
   type UserStatus,
 } from "@cord/shared/gateway";
+import type { VoiceMediaStateDto, VoiceSignalData, VoiceStateDto } from "@cord/shared/types";
 import { useSession } from "./auth-client";
 
 interface TypingUser {
@@ -15,22 +16,51 @@ interface TypingUser {
   expiresAt: number;
 }
 
+export interface VoiceSignalDispatch {
+  channelId: string;
+  fromUserId: string;
+  signal: VoiceSignalData;
+}
+
 interface GatewayContextValue {
   connectionState: "connecting" | "connected" | "disconnected";
   presences: Record<string, UserStatus>;
+  voiceStatesByChannel: Record<string, VoiceStateDto[]>;
+  voiceMediaByChannel: Record<string, VoiceMediaStateDto>;
   getStatus: (userId: string, fallback?: UserStatus) => UserStatus;
   getTypingUsers: (channelId: string) => TypingUser[];
+  getVoiceParticipants: (channelId: string) => VoiceStateDto[];
+  getVoiceMediaState: (channelId: string) => VoiceMediaStateDto | null;
   sendTyping: (channelId: string) => void;
   updatePresence: (status: UserStatus, customStatus?: string | null) => void;
+  sendVoiceStateUpdate: (payload: {
+    guildId: string | null;
+    channelId: string | null;
+    selfMute?: boolean;
+    selfDeaf?: boolean;
+  }) => void;
+  sendVoiceSignal: (payload: {
+    targetUserId: string;
+    channelId: string;
+    signal: VoiceSignalData;
+  }) => void;
+  subscribeVoiceSignal: (listener: (event: VoiceSignalDispatch) => void) => () => void;
 }
 
 const GatewayContext = createContext<GatewayContextValue>({
   connectionState: "disconnected",
   presences: {},
+  voiceStatesByChannel: {},
+  voiceMediaByChannel: {},
   getStatus: (_id, fallback = "offline") => fallback,
   getTypingUsers: () => [],
+  getVoiceParticipants: () => [],
+  getVoiceMediaState: () => null,
   sendTyping: () => {},
   updatePresence: () => {},
+  sendVoiceStateUpdate: () => {},
+  sendVoiceSignal: () => {},
+  subscribeVoiceSignal: () => () => {},
 });
 
 export function GatewayProvider({ children }: { children: React.ReactNode }) {
@@ -44,6 +74,13 @@ export function GatewayProvider({ children }: { children: React.ReactNode }) {
   >("disconnected");
   const [presences, setPresences] = useState<Record<string, UserStatus>>({});
   const [typingByChannel, setTypingByChannel] = useState<Record<string, TypingUser[]>>({});
+  const [voiceStatesByChannel, setVoiceStatesByChannel] = useState<Record<string, VoiceStateDto[]>>(
+    {},
+  );
+  const [voiceMediaByChannel, setVoiceMediaByChannel] = useState<
+    Record<string, VoiceMediaStateDto>
+  >({});
+  const voiceSignalListenersRef = useRef<Set<(event: VoiceSignalDispatch) => void>>(new Set());
 
   // Periodically prune expired typing indicators
   useEffect(() => {
@@ -87,6 +124,14 @@ export function GatewayProvider({ children }: { children: React.ReactNode }) {
           if (initialPresences) {
             setPresences(initialPresences);
           }
+          const initialVoiceStates = data.voiceStates as
+            | Record<string, VoiceStateDto[]>
+            | undefined;
+          setVoiceStatesByChannel(initialVoiceStates ?? {});
+          const initialVoiceMedia = data.voiceMediaStates as
+            | Record<string, VoiceMediaStateDto>
+            | undefined;
+          setVoiceMediaByChannel(initialVoiceMedia ?? {});
           break;
         }
 
@@ -211,6 +256,66 @@ export function GatewayProvider({ children }: { children: React.ReactNode }) {
           }
           break;
         }
+
+        case "BOT_COMMANDS_UPDATE": {
+          const guildId = data.guildId as string | null | undefined;
+          void queryClient.invalidateQueries({ queryKey: ["bots"] });
+          if (guildId) {
+            void queryClient.invalidateQueries({ queryKey: ["guild", guildId, "commands"] });
+          } else {
+            void queryClient.invalidateQueries({
+              predicate: (q) => q.queryKey[0] === "guild" && q.queryKey[2] === "commands",
+            });
+          }
+          break;
+        }
+
+        case "VOICE_STATE_UPDATE": {
+          const targetUserId = data.userId as string | undefined;
+          const nextChannelId = (data.channelId as string | null | undefined) ?? null;
+          if (!targetUserId) break;
+
+          setVoiceStatesByChannel((prev) => {
+            const next: Record<string, VoiceStateDto[]> = {};
+            for (const [chId, list] of Object.entries(prev)) {
+              const filtered = list.filter((item) => item.userId !== targetUserId);
+              if (filtered.length > 0) {
+                next[chId] = filtered;
+              }
+            }
+            if (nextChannelId && data.user) {
+              const entry = data as unknown as VoiceStateDto;
+              const existing = next[nextChannelId] ?? [];
+              next[nextChannelId] = [...existing, entry];
+            }
+            return next;
+          });
+          break;
+        }
+
+        case "VOICE_SIGNAL": {
+          const payload = data as unknown as VoiceSignalDispatch;
+          for (const listener of voiceSignalListenersRef.current) {
+            listener(payload);
+          }
+          break;
+        }
+
+        case "VOICE_MEDIA_STATE": {
+          const chId = data.channelId as string | undefined;
+          const state = (data.state as VoiceMediaStateDto | null | undefined) ?? null;
+          if (!chId) break;
+          setVoiceMediaByChannel((prev) => {
+            if (!state) {
+              if (!(chId in prev)) return prev;
+              const copy = { ...prev };
+              delete copy[chId];
+              return copy;
+            }
+            return { ...prev, [chId]: state };
+          });
+          break;
+        }
       }
     }
 
@@ -305,15 +410,72 @@ export function GatewayProvider({ children }: { children: React.ReactNode }) {
     [typingByChannel],
   );
 
+  const getVoiceParticipants = useCallback(
+    (channelId: string) => voiceStatesByChannel[channelId] ?? [],
+    [voiceStatesByChannel],
+  );
+
+  const getVoiceMediaState = useCallback(
+    (channelId: string) => voiceMediaByChannel[channelId] ?? null,
+    [voiceMediaByChannel],
+  );
+
+  const sendVoiceStateUpdate = useCallback(
+    (payload: {
+      guildId: string | null;
+      channelId: string | null;
+      selfMute?: boolean;
+      selfDeaf?: boolean;
+    }) => {
+      if (wsRef.current?.readyState === WebSocket.OPEN) {
+        wsRef.current.send(
+          JSON.stringify({
+            op: GatewayOpcode.VOICE_STATE_UPDATE,
+            d: payload,
+          }),
+        );
+      }
+    },
+    [],
+  );
+
+  const sendVoiceSignal = useCallback(
+    (payload: { targetUserId: string; channelId: string; signal: VoiceSignalData }) => {
+      if (wsRef.current?.readyState === WebSocket.OPEN) {
+        wsRef.current.send(
+          JSON.stringify({
+            op: GatewayOpcode.VOICE_SIGNAL,
+            d: payload,
+          }),
+        );
+      }
+    },
+    [],
+  );
+
+  const subscribeVoiceSignal = useCallback((listener: (event: VoiceSignalDispatch) => void) => {
+    voiceSignalListenersRef.current.add(listener);
+    return () => {
+      voiceSignalListenersRef.current.delete(listener);
+    };
+  }, []);
+
   return (
     <GatewayContext.Provider
       value={{
         connectionState,
         presences,
+        voiceStatesByChannel,
+        voiceMediaByChannel,
         getStatus,
         getTypingUsers,
+        getVoiceParticipants,
+        getVoiceMediaState,
         sendTyping,
         updatePresence,
+        sendVoiceStateUpdate,
+        sendVoiceSignal,
+        subscribeVoiceSignal,
       }}
     >
       {children}

@@ -93,6 +93,7 @@ export function ChatArea({
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [selectedCommand, setSelectedCommand] = useState<BotCommandDto | null>(null);
   const [commandArgs, setCommandArgs] = useState<Record<string, string>>({});
+  const [selectedBotGroupId, setSelectedBotGroupId] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
@@ -120,6 +121,7 @@ export function ChatArea({
     setPendingAttachments([]);
     setSelectedCommand(null);
     setCommandArgs({});
+    setSelectedBotGroupId(null);
     setPinsOpen(false);
     setActiveMessageId(null);
   }, [channelId]);
@@ -284,6 +286,31 @@ export function ChatArea({
     if (slashQuery === null || !guildId || commands.length === 0) return [];
     return commands.filter((c) => c.name.startsWith(slashQuery));
   }, [slashQuery, guildId, commands]);
+
+  const commandGroups = useMemo(() => {
+    const groups = new Map<string, { botId: string; botName: string; commands: BotCommandDto[] }>();
+    for (const cmd of matchingCommands) {
+      const botId = cmd.bot?.id ?? cmd.botApplicationId;
+      const botName = cmd.bot?.name ?? "Bot";
+      const existing = groups.get(botId);
+      if (existing) {
+        existing.commands.push(cmd);
+      } else {
+        groups.set(botId, { botId, botName, commands: [cmd] });
+      }
+    }
+    return Array.from(groups.values())
+      .map((group) => ({
+        ...group,
+        commands: [...group.commands].sort((a, b) => a.name.localeCompare(b.name)),
+      }))
+      .sort((a, b) => a.botName.localeCompare(b.botName));
+  }, [matchingCommands]);
+
+  const activeBotGroup = useMemo(
+    () => commandGroups.find((g) => g.botId === selectedBotGroupId) ?? commandGroups[0] ?? null,
+    [commandGroups, selectedBotGroupId],
+  );
 
   function handleComposerSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -511,6 +538,7 @@ export function ChatArea({
                 ) : (
                   <UserAvatar
                     name={msg.author.name}
+                    image={msg.author.image}
                     isBot={msg.author.isBot}
                     size="md"
                     className="mt-0.5"
@@ -755,32 +783,76 @@ export function ChatArea({
         </div>
 
         {/* Slash Command Autocomplete */}
-        {matchingCommands.length > 0 && !selectedCommand && (
-          <div className="mb-2 max-h-44 space-y-0.5 overflow-y-auto rounded-lg border border-border bg-popover p-1.5 shadow-lg">
-            <div className="px-2 py-0.5 text-[10px] font-semibold text-muted-foreground uppercase">
-              Bot Slash Commands
+        {activeBotGroup && !selectedCommand && (
+          <div className="mb-2 flex max-h-56 flex-col overflow-hidden rounded-lg border border-border bg-popover shadow-lg sm:flex-row">
+            {/* Bot Selector Rail */}
+            <div className="flex shrink-0 gap-1 overflow-x-auto border-b border-border p-1.5 sm:w-44 sm:flex-col sm:overflow-y-auto sm:border-r sm:border-b-0">
+              {commandGroups.map((group) => {
+                const isActive = group.botId === activeBotGroup.botId;
+                return (
+                  <button
+                    key={group.botId}
+                    type="button"
+                    onClick={() => setSelectedBotGroupId(group.botId)}
+                    className={`flex shrink-0 items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-xs transition-colors ${
+                      isActive
+                        ? "bg-accent font-medium text-foreground"
+                        : "text-muted-foreground hover:bg-accent/50 hover:text-foreground"
+                    }`}
+                  >
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <span className="flex size-4 shrink-0 items-center justify-center rounded bg-primary/15 text-[10px] font-semibold text-primary">
+                        {group.botName.slice(0, 1).toUpperCase()}
+                      </span>
+                      <span className="truncate">{group.botName}</span>
+                    </span>
+                    <span className="shrink-0 text-[10px] text-muted-foreground">
+                      {group.commands.length}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
-            {matchingCommands.map((cmd) => (
-              <button
-                key={cmd.id}
-                type="button"
-                onClick={() => {
-                  if (cmd.optionsSchema.length === 0) {
-                    invokeCommandMutation.mutate({ commandId: cmd.id, args: {} });
-                  } else {
-                    setSelectedCommand(cmd);
-                    setCommandArgs({});
-                  }
-                }}
-                className="flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-left text-xs hover:bg-accent"
-              >
-                <div>
-                  <span className="font-mono font-semibold text-primary">/{cmd.name}</span>
-                  <span className="ml-2 text-muted-foreground">{cmd.description}</span>
-                </div>
-                {cmd.bot && <span className="text-[11px] text-muted-foreground">{cmd.bot.name}</span>}
-              </button>
-            ))}
+
+            {/* Active Bot Commands */}
+            <div className="min-w-0 flex-1 space-y-0.5 overflow-y-auto p-1.5">
+              <div className="px-2 py-0.5 text-[10px] font-semibold text-muted-foreground uppercase">
+                {activeBotGroup.botName} — Slash Commands
+              </div>
+              {activeBotGroup.commands.map((cmd) => (
+                <button
+                  key={cmd.id}
+                  type="button"
+                  onClick={() => {
+                    if (cmd.optionsSchema.length === 0) {
+                      invokeCommandMutation.mutate({ commandId: cmd.id, args: {} });
+                    } else {
+                      setSelectedCommand(cmd);
+                      setCommandArgs({});
+                    }
+                  }}
+                  className="flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-xs hover:bg-accent"
+                >
+                  <div className="min-w-0 truncate">
+                    <span className="font-mono font-semibold text-primary">/{cmd.name}</span>
+                    <span className="ml-2 text-muted-foreground">{cmd.description}</span>
+                  </div>
+                  {cmd.optionsSchema.length > 0 && (
+                    <div className="flex shrink-0 items-center gap-1">
+                      {cmd.optionsSchema.map((opt) => (
+                        <span
+                          key={opt.name}
+                          className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
+                        >
+                          {opt.name}
+                          {opt.required ? "*" : ""}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </button>
+              ))}
+            </div>
           </div>
         )}
 

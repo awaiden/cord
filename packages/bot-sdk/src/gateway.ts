@@ -324,4 +324,27 @@ export class CordGatewayClient {
       d: { channelId },
     });
   }
+
+  updateVoiceState(payload: {
+    guildId: string | null;
+    channelId: string | null;
+    selfMute?: boolean;
+    selfDeaf?: boolean;
+  }): boolean {
+    return this.sendRaw({
+      op: GatewayOpcode.VOICE_STATE_UPDATE,
+      d: payload,
+    });
+  }
+
+  updateVoiceMediaState(payload: {
+    guildId: string;
+    channelId: string;
+    state: unknown;
+  }): boolean {
+    return this.sendRaw({
+      op: GatewayOpcode.VOICE_MEDIA_STATE,
+      d: payload,
+    });
+  }
 }

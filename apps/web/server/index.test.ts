@@ -68,6 +68,7 @@ const testSession: typeof auth.$Infer.Session = {
     bio: null,
     status: "online",
     customStatus: null,
+    twoFactorEnabled: false,
     createdAt: now,
     updatedAt: now,
   },
@@ -96,7 +97,7 @@ describe("Public endpoints and fallback", () => {
     const res = await app.request("/api/health");
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true });
-    expect(res.headers.get("X-RateLimit-Limit")).toBe("100");
+    expect(res.headers.get("X-RateLimit-Limit")).toBe("2000");
   });
 
   it("GET /api/does-not-exist returns 404 Not Found", async () => {

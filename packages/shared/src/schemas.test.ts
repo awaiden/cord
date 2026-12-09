@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   createBotCommandSchema,
+  createChannelSchema,
   createGuildSchema,
   createMessageSchema,
   createRoleSchema,
@@ -33,5 +34,11 @@ describe("shared Zod schemas", () => {
     expect(createBotCommandSchema.parse({ name: "PING", description: "Ping bot" }).name).toBe(
       "ping",
     );
+  });
+
+  it("validates voice channel creation", () => {
+    const parsed = createChannelSchema.parse({ name: "Lounge", type: "voice" });
+    expect(parsed.type).toBe("voice");
+    expect(parsed.name).toBe("Lounge");
   });
 });

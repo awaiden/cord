@@ -1,5 +1,11 @@
+import {
+  sendResetPasswordEmail,
+  sendTwoFactorOtpEmail,
+  sendVerificationEmail as sendVerificationEmailTemplate,
+} from "@cord/emails";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { twoFactor } from "better-auth/plugins";
 import { eq } from "drizzle-orm";
 import { db } from "./db";
 import { user as userTable } from "./db/auth-schema";
@@ -53,10 +59,33 @@ async function ensureUniqueUsername(candidate: string): Promise<string> {
 }
 
 export const auth = betterAuth({
+  appName: "Cord",
   database: drizzleAdapter(db, {
     provider: "pg",
   }),
+  plugins: [
+    twoFactor({
+      issuer: "Cord",
+      otpOptions: {
+        async sendOTP({ user, otp }) {
+          if (process.env.NODE_ENV !== "production") {
+            console.log(`[Auth] 2FA OTP for ${user.email}: ${otp}`);
+          }
+          await sendTwoFactorOtpEmail({
+            to: user.email,
+            name: user.name,
+            otp,
+          });
+        },
+      },
+    }),
+  ],
   trustedOrigins: [...devTrustedOrigins, ...configuredOrigins],
+  advanced: {
+    ipAddress: {
+      ipAddressHeaders: ["x-forwarded-for", "x-real-ip"],
+    },
+  },
   user: {
     additionalFields: {
       role: {
@@ -129,6 +158,15 @@ export const auth = betterAuth({
       },
     },
   },
+  socialProviders:
+    process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
+      ? {
+          google: {
+            clientId: process.env.GOOGLE_CLIENT_ID,
+            clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+          },
+        }
+      : undefined,
   emailAndPassword: {
     enabled: true,
     requireEmailVerification: process.env.REQUIRE_EMAIL_VERIFICATION === "true",
@@ -136,6 +174,11 @@ export const auth = betterAuth({
       if (process.env.NODE_ENV !== "production") {
         console.log(`[Auth] Reset password link for ${user.email}: ${url}`);
       }
+      await sendResetPasswordEmail({
+        to: user.email,
+        name: user.name,
+        url,
+      });
     },
   },
   emailVerification: {
@@ -145,6 +188,11 @@ export const auth = betterAuth({
       if (process.env.NODE_ENV !== "production") {
         console.log(`[Auth] Verification link for ${user.email}: ${url}`);
       }
+      await sendVerificationEmailTemplate({
+        to: user.email,
+        name: user.name,
+        url,
+      });
     },
   },
 });

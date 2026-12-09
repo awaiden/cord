@@ -198,6 +198,7 @@ export function MemberList({
                     >
                       <UserAvatar
                         name={m.user.name}
+                        image={m.user.image}
                         status={liveStatus}
                         showStatus
                         isBot={m.user.isBot}
@@ -239,6 +240,7 @@ export function MemberList({
               <div className="flex items-center gap-3">
                 <UserAvatar
                   name={selectedMember.user.name}
+                  image={selectedMember.user.image}
                   status={
                     selectedMember.user.isBot
                       ? "online"

@@ -1,0 +1,32 @@
+{
+  "name": "@cord/jinx",
+  "version": "0.1.0",
+  "description": "Standalone FunBot worker & CLI for trivia, 8ball, coinflip, and social games powered by @cord/bot-sdk",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "jinx": "./dist/cli.mjs"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.mts",
+      "import": "./dist/index.mjs"
+    }
+  },
+  "scripts": {
+    "dev": "CORD_API_URL=http://127.0.0.1:${API_PORT:-3001} bun --env-file=../../.env --watch src/cli.ts",
+    "build": "vp pack",
+    "start": "bun --env-file=../../.env run dist/cli.mjs",
+    "test": "vp test run"
+  },
+  "dependencies": {
+    "@cord/bot-sdk": "workspace:*",
+    "@cord/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "typescript": "^6.0.2",
+    "vite": "npm:@voidzero-dev/vite-plus-core@1.1.0",
+    "vite-plus": "1.1.0"
+  }
+}

@@ -21,10 +21,17 @@ import { messageRoutes } from "./modules/messages/messages.routes";
 import { roleRoutes } from "./modules/roles/roles.routes";
 import { uploadRoutes } from "./modules/uploads/uploads.routes";
 import { adminUserRoutes, userRoutes } from "./modules/users/users.routes";
+import { voiceRoutes } from "./modules/voice/voice.routes";
 
 const api = new Hono()
   .basePath("/api")
-  .use("*", rateLimit())
+  .use(
+    "*",
+    rateLimit({
+      windowMs: 60_000,
+      max: process.env.NODE_ENV === "production" ? 600 : 2000,
+    }),
+  )
   .get("/health", (c) => {
     return c.json({ ok: true });
   })
@@ -43,6 +50,7 @@ const api = new Hono()
   .route("/uploads", uploadRoutes)
   .route("/friends", friendRoutes)
   .route("/dms", dmRoutes)
+  .route("/voice", voiceRoutes)
   .route("/bots/@me", botSelfRoutes)
   .route("/bots", botRoutes);
 
@@ -73,6 +81,7 @@ if ("Bun" in globalThis) {
               id: user.id,
               username: user.username ?? null,
               name: user.name,
+              image: user.image ?? null,
               isBot: user.isBot,
               status: user.status,
               customStatus: user.customStatus ?? null,

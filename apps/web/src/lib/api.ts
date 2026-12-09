@@ -53,4 +53,8 @@ export type {
   ReactionDto,
   RoleDto,
   UserSummaryDto,
+  VoiceMediaStateDto,
+  VoiceSignalData,
+  VoiceStateDto,
+  VoiceTrackDto,
 } from "@cord/shared/types";

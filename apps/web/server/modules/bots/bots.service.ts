@@ -82,7 +82,7 @@ export const botsService = {
       ? and(eq(botCommands.botApplicationId, botId), eq(botCommands.guildId, targetGuildId))
       : and(eq(botCommands.botApplicationId, botId), isNull(botCommands.guildId));
 
-    return db.transaction(async (tx) => {
+    const synced = await db.transaction(async (tx) => {
       await tx.delete(botCommands).where(scopeCondition);
 
       if (input.commands.length === 0) {
@@ -105,6 +105,43 @@ export const botsService = {
 
       return inserted.sort((a, b) => a.name.localeCompare(b.name));
     });
+
+    const [bot] = await db
+      .select({
+        botUserId: botApplications.botUserId,
+        ownerId: botApplications.ownerId,
+      })
+      .from(botApplications)
+      .where(eq(botApplications.id, botId))
+      .limit(1);
+
+    if (bot) {
+      const payload = {
+        botId,
+        guildId: targetGuildId,
+        commands: synced,
+      };
+      const guildIds = targetGuildId
+        ? [targetGuildId]
+        : (
+            await db
+              .select({ guildId: guildMembers.guildId })
+              .from(guildMembers)
+              .where(eq(guildMembers.userId, bot.botUserId))
+          ).map((m) => m.guildId);
+
+      for (const gId of guildIds) {
+        await gatewayHub.dispatchToGuild(
+          gId,
+          "BOT_COMMANDS_UPDATE",
+          payload,
+          GatewayIntents.GUILDS,
+        );
+      }
+      gatewayHub.dispatchToUsers([bot.ownerId], "BOT_COMMANDS_UPDATE", payload);
+    }
+
+    return synced;
   },
 
   async listOwned(ownerId: string) {
@@ -363,65 +400,6 @@ export const botsService = {
       await tx.delete(roles).where(eq(roles.managedBotId, botId));
       await tx.delete(userTable).where(eq(userTable.id, bot.botUserId));
     });
-  },
-
-  async createCommand(
-    botId: string,
-    ownerId: string,
-    input: {
-      name: string;
-      description: string;
-      guildId?: string | null;
-      options: Array<{ name: string; description: string; required?: boolean }>;
-    },
-  ) {
-    const [bot] = await db
-      .select()
-      .from(botApplications)
-      .where(eq(botApplications.id, botId))
-      .limit(1);
-    if (!bot) {
-      throw new NotFoundError("Bot application not found");
-    }
-    if (bot.ownerId !== ownerId) {
-      throw new ForbiddenError("Only the bot owner can register commands");
-    }
-
-    const [created] = await db
-      .insert(botCommands)
-      .values({
-        id: generateId(),
-        botApplicationId: botId,
-        guildId: input.guildId ?? null,
-        name: input.name,
-        description: input.description,
-        optionsSchema: input.options,
-      })
-      .returning();
-
-    return created;
-  },
-
-  async deleteCommand(botId: string, commandId: string, ownerId: string) {
-    const [bot] = await db
-      .select()
-      .from(botApplications)
-      .where(eq(botApplications.id, botId))
-      .limit(1);
-    if (!bot) {
-      throw new NotFoundError("Bot application not found");
-    }
-    if (bot.ownerId !== ownerId) {
-      throw new ForbiddenError("Only the bot owner can delete commands");
-    }
-
-    const [deleted] = await db
-      .delete(botCommands)
-      .where(and(eq(botCommands.id, commandId), eq(botCommands.botApplicationId, botId)))
-      .returning();
-    if (!deleted) {
-      throw new NotFoundError("Command not found");
-    }
   },
 
   async installToGuild(botId: string, actorId: string, guildId: string, permissions: string) {
